@@ -1,0 +1,3 @@
+# Keep the Unix launcher runnable after a fresh clone on Windows
+gradlew text eol=lf
+*.bat text eol=crlf

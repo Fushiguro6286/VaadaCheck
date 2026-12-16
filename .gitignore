@@ -1,0 +1,31 @@
+*.iml
+.gradle
+/local.properties
+/.idea/caches
+/.idea/libraries
+/.idea/modules.xml
+/.idea/workspace.xml
+/.idea/navEditor.xml
+/.idea/assetWizardSettings.xml
+.DS_Store
+/build
+/captures
+.externalNativeBuild
+.cxx
+.kotlin
+
+# Secrets and signing (spec section 11)
+local.properties
+keystore.properties
+*.jks
+*.keystore
+
+# Gemma model file, about 2.6 GB: never in git (spec section 10)
+*.litertlm
+
+# Real bank papers and phone screenshots stay on this computer only
+/real-docs/
+/screenshots/
+
+# Claude Code personal settings
+.claude/settings.local.json
