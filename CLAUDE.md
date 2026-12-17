@@ -7,13 +7,14 @@ Plan: [docs/PLAN.md](docs/PLAN.md). Status and known problems: [docs/PROGRESS.md
 ## Commands (Git Bash, from the project root)
 
 ```sh
+ADB="$LOCALAPPDATA/Android/Sdk/platform-tools/adb.exe"         # adb is not on PATH
 ./gradlew :app:assembleDebug            # build
 ./gradlew :app:testDebugUnitTest        # unit tests (core/ lives here)
 ./gradlew :app:installDebug             # install on the connected phone
-android run --apks=app/build/outputs/apk/debug/app-debug.apk   # install and open
+"$ADB" install -r app/build/outputs/apk/debug/app-debug.apk   # install (CLI 1.0 has no `android install`)
+"$ADB" shell am start -S -W -n com.luffy.vaadacheck/.MainActivity  # open, prints start time
 android screen capture -o screenshots/<name>.png               # screenshot (look at it!)
 android layout --pretty                 # UI tree as JSON
-ADB="$LOCALAPPDATA/Android/Sdk/platform-tools/adb.exe"         # adb is not on PATH
 "$ADB" shell settings put system font_scale 2.0                # 200% text check (set back to 1.0)
 ```
 
@@ -21,7 +22,7 @@ Test results: `app/build/test-results/testDebugUnitTest/*.xml`. Always report pa
 
 ## Versions (keep them)
 AGP 9.3.3 (built-in Kotlin, no `kotlin.android` plugin), Gradle 9.5.0, compile/target SDK 37, min SDK 31, Java 11 bytecode, Gradle daemon JDK 25.
-Kotlin is 2.2.10 from the template. LiteRT-LM 0.18.0 needs Kotlin 2.4.0: only change after the user approves (see PROGRESS).
+Kotlin 2.4.0 (raised from the template's 2.2.10 with user approval, for LiteRT-LM): set in BOTH `gradle/libs.versions.toml` and the root `build.gradle.kts` buildscript.
 
 ## Rules that matter most
 - The 90-second demo (spec section 16) must work every time, in airplane mode.

@@ -1,34 +1,79 @@
 package com.luffy.vaadacheck.ui.theme
 
+import android.content.Context
+import android.graphics.fonts.Font
+import android.graphics.fonts.FontFamily as PlatformFontFamily
+import android.graphics.Typeface as PlatformTypeface
 import androidx.compose.material3.Typography
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.font.FontSynthesis
+import androidx.compose.ui.text.font.Typeface
 import androidx.compose.ui.unit.sp
+import com.luffy.vaadacheck.R
 
-// Set of Material typography styles to start with
-val Typography = Typography(
-    bodyLarge = TextStyle(
-        fontFamily = FontFamily.Default,
-        fontWeight = FontWeight.Normal,
-        fontSize = 16.sp,
-        lineHeight = 24.sp,
-        letterSpacing = 0.5.sp
+/**
+ * Anek Latin first, Anek Devanagari for Hindi letters and digits.
+ * Compose can't chain two font files by script, so we build one platform Typeface with a
+ * custom fallback (API 29+) for each weight/width we use.
+ */
+private fun anek(context: Context, weight: Int, width: Int): FontFamily {
+    fun family(res: Int) = PlatformFontFamily.Builder(
+        Font.Builder(context.resources, res)
+            .setFontVariationSettings("'wght' $weight, 'wdth' $width")
+            .setWeight(weight)
+            .build()
+    ).build()
+    val typeface = PlatformTypeface.CustomFallbackBuilder(family(R.font.anek_latin))
+        .addCustomFallback(family(R.font.anek_devanagari))
+        .build()
+    return FontFamily(Typeface(typeface))
+}
+
+class AnekFonts(val heavyCondensed: FontFamily, val semiBold: FontFamily, val regular: FontFamily)
+
+@Composable
+fun rememberAnekFonts(): AnekFonts {
+    val context = LocalContext.current
+    return remember(context) {
+        AnekFonts(
+            heavyCondensed = anek(context, weight = 800, width = 75),
+            semiBold = anek(context, weight = 600, width = 100),
+            regular = anek(context, weight = 400, width = 100),
+        )
+    }
+}
+
+/**
+ * Spec sizes: body >= 20sp, captions 28sp, main answer >= 40sp.
+ * displayLarge = main answer, headlineMedium = screen title, titleLarge = section,
+ * bodyLarge = body, labelLarge = buttons. Captions use [captionStyle].
+ */
+fun vaadaTypography(f: AnekFonts): Typography {
+    // Each family already has its weight baked in; stop Compose from faking bold on top.
+    fun style(family: FontFamily, size: Int, line: Int) = TextStyle(
+        fontFamily = family,
+        fontSize = size.sp,
+        lineHeight = line.sp,
+        fontSynthesis = FontSynthesis.None,
+        color = Ink,
     )
-    /* Other default text styles to override
-    titleLarge = TextStyle(
-        fontFamily = FontFamily.Default,
-        fontWeight = FontWeight.Normal,
-        fontSize = 22.sp,
-        lineHeight = 28.sp,
-        letterSpacing = 0.sp
-    ),
-    labelSmall = TextStyle(
-        fontFamily = FontFamily.Default,
-        fontWeight = FontWeight.Medium,
-        fontSize = 11.sp,
-        lineHeight = 16.sp,
-        letterSpacing = 0.5.sp
+    return Typography(
+        displayLarge = style(f.heavyCondensed, 48, 50),
+        headlineLarge = style(f.heavyCondensed, 40, 44),
+        headlineMedium = style(f.heavyCondensed, 32, 36),
+        titleLarge = style(f.semiBold, 24, 30),
+        bodyLarge = style(f.regular, 20, 28),
+        bodyMedium = style(f.regular, 20, 28),
+        labelLarge = style(f.semiBold, 22, 26),
     )
-    */
+}
+
+/** Live captions while listening (spec: 28sp). */
+fun captionStyle(f: AnekFonts) = TextStyle(
+    fontFamily = f.regular, fontSize = 28.sp, lineHeight = 36.sp,
+    fontSynthesis = FontSynthesis.None, color = Ink,
 )
