@@ -1,0 +1,26 @@
+--- page 1
+SAMPLE - NOT A REAL DOCUMENT
+Sample Life Ltd.
+Policy Document
+Sample Life Assured Savings Plan is a life insurance policy.
+UIN: 999N000V01
+Name of the policyholder: ____________
+--- page 2
+SAMPLE - NOT A REAL DOCUMENT
+Life cover: the sum assured on death is ₹10,00,000 (₹10 lakh).
+If the life assured dies during the policy term, the nominee gets the sum assured.
+--- page 3
+SAMPLE - NOT A REAL DOCUMENT
+Premium payment term: 10 years
+You must pay the premium every year for 10 years.
+Policy term: 20 years
+--- page 4
+SAMPLE - NOT A REAL DOCUMENT
+Annual premium: ₹1,00,000
+Benefit illustration
+Illustrated maturity amount after 20 years: ₹20,00,000
+--- page 5
+SAMPLE - NOT A REAL DOCUMENT
+Returns are not guaranteed. The maturity amount depends on the bonus declared by the company.
+रिटर्न की गारंटी नहीं है।
+Lock-in period: 5 years. If you stop paying before 5 years, you get no surrender value.

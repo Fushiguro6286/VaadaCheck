@@ -23,15 +23,22 @@ Update this after every step, so a new session can continue.
   - FORCED_ADDON: with no document it says "Scan the paper to check this" (spec); with a document, the rule card. `PromiseChecker.FORCED_ADDON_RULE_CARD` is there for the UI to show at any time.
   - Checked the tests can fail: turning off negation and moving payments to year end made 10 tests fail.
 
+- **Step 3 (17 Dec):** sample papers, scan, text recognition, Verdict. 96 tests, 96 pass (4 new: OCR line order).
+  - `samples/sample-life.txt` and `sample-bank.txt` are the ONE source of the sample text: the unit tests read them, and `python samples/make_samples.py` prints them to PDF with Edge headless and copies the PDFs to `assets/samples/`.
+  - `scan/DocumentScanner.kt` (ML Kit scanner, up to 10 pages, gallery import on, asks Play services to download it early), `scan/TextReader.kt` (Latin + Devanagari bundled models in parallel; samples rendered with PdfRenderer at 1240 px wide), `scan/OcrLayout.kt` (pure Kotlin: Hindi lines replace Latin nonsense at the same spot; pieces on one row joined).
+  - `ui/SessionViewModel.kt` keeps the document in memory only; scan images are deleted after reading (only files inside the app's own storage). `ui/PaperScreen.kt`: reading progress, Verdict, no-words / can't-read / scanner-didn't-open / empty states, Delete everything. `ui/SampleScreen.kt`.
+  - Tested on the phone: Sample Life -> "This is NOT an FD. It is insurance." with page 1 proof and "You must pay every year for 10 years." page 3. Sample Bank -> "This is an FD.", page 1. Both also in airplane mode. Scanner opens (no camera permission asked) online and in airplane mode; cancel returns to the same screen. Delete everything goes Home. 200% text: no cut-off text. Error screens checked with temporary builds that opened on each state.
+  - Reading speed (sample PDFs, debug build): 215-620 ms per page (target under 3 s). Logged as numbers only.
+  - Merged manifest: no CAMERA. INTERNET + ACCESS_NETWORK_STATE come from ML Kit / Play services. Exported in debug: MainActivity, plus PreviewActivity and ComponentActivity from debug-only tooling, and ProfileInstallReceiver (needs DUMP). Recheck in the release build in step 7.
+
 ## Phone
 vivo T4x 5G (V2437), Android 15 / API 35, Funtouch OS 15, Dimensity 7300 (MT6878), ~6 GB RAM, 1080x2408 @ 440 dpi, serial 10MF8XFZDD0007C.
 Has Android System Intelligence (`com.google.android.as`) with an on-device speech service. Hindi offline support not yet checked.
 `android install` does not exist in CLI 1.0: use `adb install -r` or `android run --apks=...`.
 
 ## Next
-- Step 2 checkpoint: user sees the test counts.
-- Then step 3: sample PDFs (from Fixtures SAMPLE_LIFE / SAMPLE_BANK text), ML Kit scanner, text recognition, Verdict.
-  Verdict shows the type proof line with its page AND "You must pay every year for N years" with its page (user confirmed, 17 Dec).
+- Step 3 checkpoint: user prints `samples/sample-life.pdf`, scans it, and checks the answer and page.
+- Then step 4: Consent, Listen, captions, promise cards, stamps, vibration, typed input. Delete `NotBuiltYetScreen` there.
 
 ## Open decisions
 - **Kotlin 2.4.0 for LiteRT-LM: approved and done in step 1.** Tested in a throwaway copy on 17 Dec: LiteRT-LM 0.18.0 fails to compile with Kotlin 2.2.10 ("metadata is 2.4.0, expected 2.2.0"). With Kotlin 2.4.0 (toml `kotlin = "2.4.0"` plus `classpath("org.jetbrains.kotlin:kotlin-gradle-plugin:2.4.0")` in the root `buildscript`) and AGP 9.3.3, `assembleDebug` passes. Only compiled, not run on a phone.
@@ -39,5 +46,8 @@ Has Android System Intelligence (`com.google.android.as`) with an on-device spee
 ## Known problems
 - Patterns are tuned on the spec's lines. Real speech will bring other wordings: test with real people in step 4 and add lines to the tests.
 - User still has to check the RBI rule card wording against the RBI document before submitting.
-- `ui/NotBuiltYetScreen.kt` stands in for Scan, Sample and Listen. It must be deleted when steps 3 and 4 replace it.
+- `ui/NotBuiltYetScreen.kt` now stands in only for Listen. Delete it in step 4.
+- Not yet tested: scanning a real printed page with the camera (user does this at the checkpoint), a real bank paper, a gallery photo (only files in our own storage are deleted, gallery photos are left alone).
+- Debug APK is 79 MB (text models for every CPU type). Limit to arm64-v8a for the release build in step 7.
+- The scanner needs one download by Play services while online. On this phone it is already there (it opened in airplane mode).
 - Context7 plugin shows only sign-in tools, so it needs sign-in before use.

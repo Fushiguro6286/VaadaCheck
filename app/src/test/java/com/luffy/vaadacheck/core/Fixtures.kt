@@ -3,7 +3,7 @@ package com.luffy.vaadacheck.core
 /**
  * Ten short documents as OCR would give them: one DocLine per printed line, with its page.
  * "--- page N" starts a new page. 5 insurance, 4 FD, 1 unclear (spec section 7).
- * SAMPLE_LIFE and SAMPLE_BANK hold the same text as the printable samples in samples/ (step 3).
+ * SAMPLE_LIFE and SAMPLE_BANK are read from the .txt files in samples/, the same text that is printed on the sample PDFs.
  */
 object Fixtures {
     fun doc(text: String): List<DocLine> {
@@ -19,36 +19,11 @@ object Fixtures {
         return out
     }
 
-    val SAMPLE_LIFE = doc(
-        """
-        --- page 1
-        SAMPLE - NOT A REAL DOCUMENT
-        Sample Life Ltd.
-        Policy Document
-        Sample Life Assured Savings Plan is a life insurance policy.
-        UIN: 999N000V01
-        Name of the policyholder: ____________
-        --- page 2
-        SAMPLE - NOT A REAL DOCUMENT
-        Life cover: the sum assured on death is ₹10,00,000 (₹10 lakh).
-        If the life assured dies during the policy term, the nominee gets the sum assured.
-        --- page 3
-        SAMPLE - NOT A REAL DOCUMENT
-        Premium payment term: 10 years
-        You must pay the premium every year for 10 years.
-        Policy term: 20 years
-        --- page 4
-        SAMPLE - NOT A REAL DOCUMENT
-        Annual premium: ₹1,00,000
-        Benefit illustration
-        Illustrated maturity amount after 20 years: ₹20,00,000
-        --- page 5
-        SAMPLE - NOT A REAL DOCUMENT
-        Returns are not guaranteed. The maturity amount depends on the bonus declared by the company.
-        रिटर्न की गारंटी नहीं है।
-        Lock-in period: 5 years. If you stop paying before 5 years, you get no surrender value.
-        """
-    )
+    /** The printable samples are made from these files (samples/make_samples.py), so tests and paper always match. */
+    private fun sampleFile(name: String): String =
+        listOf(java.io.File("../samples/$name"), java.io.File("samples/$name")).first { it.exists() }.readText()
+
+    val SAMPLE_LIFE = doc(sampleFile("sample-life.txt"))
 
     val ULIP_HINDI = doc(
         """
@@ -102,22 +77,7 @@ object Fixtures {
         """
     )
 
-    val SAMPLE_BANK = doc(
-        """
-        --- page 1
-        SAMPLE - NOT A REAL DOCUMENT
-        Sample Bank
-        Fixed Deposit Receipt
-        Deposit amount: ₹1,00,000
-        Period: 3 years
-        Rate of interest: 7.10% per year
-        Maturity amount: ₹1,23,500
-        --- page 2
-        SAMPLE - NOT A REAL DOCUMENT
-        Premature withdrawal is allowed with a penalty of 1%.
-        Deposits are insured by DICGC (Deposit Insurance and Credit Guarantee Corporation) up to ₹5 lakh.
-        """
-    )
+    val SAMPLE_BANK = doc(sampleFile("sample-bank.txt"))
 
     val FD_HINDI = doc(
         """

@@ -1,0 +1,12 @@
+--- page 1
+SAMPLE - NOT A REAL DOCUMENT
+Sample Bank
+Fixed Deposit Receipt
+Deposit amount: ₹1,00,000
+Period: 3 years
+Rate of interest: 7.10% per year
+Maturity amount: ₹1,23,500
+--- page 2
+SAMPLE - NOT A REAL DOCUMENT
+Premature withdrawal is allowed with a penalty of 1%.
+Deposits are insured by DICGC (Deposit Insurance and Credit Guarantee Corporation) up to ₹5 lakh.

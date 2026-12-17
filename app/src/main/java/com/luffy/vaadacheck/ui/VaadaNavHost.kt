@@ -1,30 +1,83 @@
 package com.luffy.vaadacheck.ui
 
+import android.app.Activity
+import androidx.activity.compose.LocalActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.IntentSenderRequest
+import androidx.activity.result.contract.ActivityResultContracts.StartIntentSenderForResult
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import com.luffy.vaadacheck.scan.DocumentScanner
 
 object Routes {
     const val HOME = "home"
-    const val SCAN = "scan"
+    const val PAPER = "paper"
     const val LISTEN = "listen"
     const val SAMPLE = "sample"
 }
 
 @Composable
-fun VaadaNavHost() {
+fun VaadaNavHost(session: SessionViewModel = viewModel()) {
     val nav = rememberNavController()
+    val activity = LocalActivity.current
+    fun showPaper() = nav.navigate(Routes.PAPER) {
+        popUpTo(Routes.HOME)
+        launchSingleTop = true
+    }
+
+    // Cancelled scan: the scanner closes and the user is back where they were.
+    val scanLauncher = rememberLauncherForActivityResult(StartIntentSenderForResult()) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            session.readScan(DocumentScanner.pageUris(result.data))
+            showPaper()
+        }
+    }
+    val startScan: () -> Unit = {
+        if (activity == null) {
+            session.scannerFailed()
+            showPaper()
+        } else {
+            DocumentScanner.client().getStartScanIntent(activity)
+                .addOnSuccessListener { scanLauncher.launch(IntentSenderRequest.Builder(it).build()) }
+                .addOnFailureListener {
+                    session.scannerFailed()
+                    showPaper()
+                }
+        }
+    }
+
     NavHost(navController = nav, startDestination = Routes.HOME) {
         composable(Routes.HOME) {
             HomeScreen(
-                onScan = { nav.navigate(Routes.SCAN) },
+                onScan = startScan,
                 onListen = { nav.navigate(Routes.LISTEN) },
                 onSample = { nav.navigate(Routes.SAMPLE) },
             )
         }
-        composable(Routes.SCAN) { NotBuiltYetScreen("Scanning", 3) { nav.popBackStack() } }
-        composable(Routes.SAMPLE) { NotBuiltYetScreen("The sample", 3) { nav.popBackStack() } }
+        composable(Routes.SAMPLE) {
+            SampleScreen(onPick = {
+                session.readSample(it)
+                showPaper()
+            })
+        }
+        composable(Routes.PAPER) {
+            val state by session.doc.collectAsStateWithLifecycle()
+            PaperScreen(
+                state = state,
+                onScan = startScan,
+                onSample = { nav.navigate(Routes.SAMPLE) },
+                onListen = { nav.navigate(Routes.LISTEN) },
+                onDeleteEverything = {
+                    session.deleteEverything()
+                    nav.popBackStack(Routes.HOME, inclusive = false)
+                },
+            )
+        }
         composable(Routes.LISTEN) { NotBuiltYetScreen("Listening", 4) { nav.popBackStack() } }
     }
 }
