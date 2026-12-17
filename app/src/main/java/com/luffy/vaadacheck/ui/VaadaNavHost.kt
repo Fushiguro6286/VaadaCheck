@@ -20,6 +20,9 @@ object Routes {
     const val CONSENT = "consent"
     const val LISTEN = "listen"
     const val SAMPLE = "sample"
+    const val QUESTIONS = "questions"
+    const val REAL_RETURN = "real-return"
+    const val RECEIPT = "receipt"
 }
 
 @Composable
@@ -77,6 +80,8 @@ fun VaadaNavHost(session: SessionViewModel = viewModel()) {
                     session.deleteEverything()
                     nav.popBackStack(Routes.HOME, inclusive = false)
                 },
+                onQuestions = { nav.navigate(Routes.QUESTIONS) },
+                onRealReturn = { nav.navigate(Routes.REAL_RETURN) },
             )
         }
         // Consent is asked every time, before the microphone starts.
@@ -86,6 +91,31 @@ fun VaadaNavHost(session: SessionViewModel = viewModel()) {
                 onDecline = { nav.popBackStack() },
             )
         }
-        composable(Routes.LISTEN) { ListenScreen(session, onScan = startScan) }
+        composable(Routes.LISTEN) {
+            ListenScreen(
+                session,
+                onScan = startScan,
+                onRealReturn = { nav.navigate(Routes.REAL_RETURN) },
+                onReceipt = { nav.navigate(Routes.RECEIPT) { popUpTo(Routes.RECEIPT) { inclusive = true } } },
+            )
+        }
+        composable(Routes.QUESTIONS) {
+            val doc by session.doc.collectAsStateWithLifecycle()
+            QuestionsScreen((doc as? DocState.Ready)?.facts)
+        }
+        composable(Routes.REAL_RETURN) {
+            val doc by session.doc.collectAsStateWithLifecycle()
+            val promises by session.promises.collectAsStateWithLifecycle()
+            RealReturnScreen(
+                facts = (doc as? DocState.Ready)?.facts,
+                promisedRate = promises.mapNotNull { it.result.promise.rate }.maxOrNull(),
+                onReceipt = { nav.navigate(Routes.RECEIPT) { popUpTo(Routes.RECEIPT) { inclusive = true } } },
+            )
+        }
+        composable(Routes.RECEIPT) {
+            val promises by session.promises.collectAsStateWithLifecycle()
+            val confirmations by session.confirmations.collectAsStateWithLifecycle()
+            ReceiptScreen(session, promises, confirmations, onListen = { nav.navigate(Routes.CONSENT) })
+        }
     }
 }

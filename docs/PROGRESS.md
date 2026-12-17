@@ -37,17 +37,26 @@ Update this after every step, so a new session can continue.
   - `ui/ConsentScreen.kt` (every time, spec wording), RECORD_AUDIO asked only after "Salesperson agrees". `ui/ListenScreen.kt`: badge, 28sp captions, cards (said bubble, stamp, reason, written strip with page), "Heard wrongly? Remove", typing, every problem state. `NotBuiltYetScreen` deleted.
   - Vibration: two strong pulses when a CONTRADICTED stamp lands, once per promise (ViewModel keeps the set, so scrolling or coming back does not buzz again).
   - Tested on the phone: Hindi speech pack was missing -> "Download Hindi speech" screen -> user tapped Google's 61 MB download -> installed=[en-US, hi-IN]. Typed demo sentence with Sample Life scanned: 2 cards, both CONTRADICTED (page 5 "not guaranteed", page 1 "life insurance policy"), vibration 0.47 s after the promise was found. Mic stops on Home and on Stop (checked in `dumpsys audio`: the recording is by `com.google.android.as`, the on-device service). Listening in airplane mode: "On this phone", no errors. Consent and Listen at 200% text.
-  - Not tested: real spoken words (the computer's voice did not reach the phone). en-IN is not installed on the phone, only en-US, so the language switch may skip English. 10-minute memory test not done yet.
+  - Not tested by me: real spoken words (the computer's voice did not reach the phone). **User tested on 17 Dec: real speech gave captions and the phone vibrated (checkpoint passed).** en-IN is not installed on the phone, only en-US, so the language switch may skip English. 10-minute memory test not done yet.
+- **Step 5 (17 Dec):** Questions, Real return, Vaada Receipt PDF, sharing. 105 tests, 105 pass (4 new: receipt content).
+  - `core/PlainWords.kt`: verdict, promise titles, status words and "4.5% a year" in one place, so screens and the PDF always say the same thing.
+  - `ui/QuestionsScreen.kt`: the 3 spec questions, each answered from the paper with the page strip, or "This paper does not say. Ask the bank...". **Read aloud** with Android TextToSpeech (en-IN, else English), "Stop reading" while it speaks, engine shut down when leaving.
+  - `ui/RealReturnScreen.kt`: filled from the paper (yearly payment p4, years p3, payout year p3, maturity p4), each says which page; editable (digits only); "Changed by you. The paper says ...". Sample Life gives **4.5% a year**; with a heard 12% promise: "At 12% a year you would get ₹61,04,415, not ₹20,00,000" (= ₹61.04 lakh, spec). Shows the "not guaranteed" line under the result. Label sits above each box (floating labels broke at 200%); the box being edited stays on screen while the result above changes size.
+  - `ui/ReceiptScreen.kt`: each promise with stamp, page strip and **I confirm / I don't confirm** (radio buttons, chosen one filled and ticked, not colour alone). Answers kept in memory only. Works with no promises ("No promises were heard").
+  - `receipt/ReceiptContent.kt` (pure, tested) + `receipt/ReceiptPdf.kt`: A4 PdfDocument, Anek font (Hindi fallback), date, time, document type, each promise with what they said, status, reason, page line and the salesperson's answer, spec footer on every page. Written to `cache/receipts/vaada-receipt.pdf` (one file, replaced each time). Shared with `ACTION_SEND` through a FileProvider: not exported, only `cache/receipts/`, temporary read grant. **Delete everything** also deletes the receipt.
+  - Entry points: Paper screen ("Questions to ask", "What you really earn"), each money-promise card on Listen, "Make the Vaada Receipt" under the cards and on Real return.
+  - Tested on the phone: all screens at 100% and 200% text; sample flow in airplane mode; PDF made (71 KB, 1 page); share sheet opened with `vaada-receipt.pdf`; PDF text read back on the computer and matches (statuses, pages, answers, footer); Read aloud started and stopped; Delete everything leaves only `files/profileInstalled`; mic stops when leaving Listen; Back goes Receipt -> Real return -> Paper -> Home.
+  - Not tested: opening the PDF in another app (the checkpoint, for the user); how the PDF looks (no PDF renderer on this computer, only its text was checked); the Read aloud voice (I can't hear the phone).
 
 ## Phone
 vivo T4x 5G (V2437), Android 15 / API 35, Funtouch OS 15, Dimensity 7300 (MT6878), ~6 GB RAM, 1080x2408 @ 440 dpi, serial 10MF8XFZDD0007C.
-Has Android System Intelligence (`com.google.android.as`) with an on-device speech service. Hindi offline support not yet checked.
+Has Android System Intelligence (`com.google.android.as`) with an on-device speech service. Hindi on-device pack installed on 17 Dec (installed=[en-US, hi-IN]).
 `android install` does not exist in CLI 1.0: use `adb install -r` or `android run --apks=...`.
 
 ## Next
 - Step 3 checkpoint still open: user prints `samples/sample-life.pdf`, scans it, and checks the answer and page.
-- Step 4 checkpoint: user says "Sir, 12% guaranteed milega" to the phone and it vibrates within 5 seconds.
-- Then step 5: Questions, Real return, Receipt PDF, sharing.
+- Step 5 checkpoint: user shares the Vaada Receipt and it opens in another app.
+- Then step 6: Gemma (LiteRT-LM) and the Diagnostics screen. Skip first if behind.
 
 ## Open decisions
 - **Kotlin 2.4.0 for LiteRT-LM: approved and done in step 1.** Tested in a throwaway copy on 17 Dec: LiteRT-LM 0.18.0 fails to compile with Kotlin 2.2.10 ("metadata is 2.4.0, expected 2.2.0"). With Kotlin 2.4.0 (toml `kotlin = "2.4.0"` plus `classpath("org.jetbrains.kotlin:kotlin-gradle-plugin:2.4.0")` in the root `buildscript`) and AGP 9.3.3, `assembleDebug` passes. Only compiled, not run on a phone.

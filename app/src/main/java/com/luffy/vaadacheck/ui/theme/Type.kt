@@ -20,17 +20,19 @@ import com.luffy.vaadacheck.R
  * Compose can't chain two font files by script, so we build one platform Typeface with a
  * custom fallback (API 29+) for each weight/width we use.
  */
-private fun anek(context: Context, weight: Int, width: Int): FontFamily {
+private fun anek(context: Context, weight: Int, width: Int): FontFamily = FontFamily(Typeface(anekTypeface(context, weight, width)))
+
+/** The same font as a plain Android Typeface, for drawing the receipt PDF. */
+fun anekTypeface(context: Context, weight: Int, width: Int): PlatformTypeface {
     fun family(res: Int) = PlatformFontFamily.Builder(
         Font.Builder(context.resources, res)
             .setFontVariationSettings("'wght' $weight, 'wdth' $width")
             .setWeight(weight)
             .build()
     ).build()
-    val typeface = PlatformTypeface.CustomFallbackBuilder(family(R.font.anek_latin))
+    return PlatformTypeface.CustomFallbackBuilder(family(R.font.anek_latin))
         .addCustomFallback(family(R.font.anek_devanagari))
         .build()
-    return FontFamily(Typeface(typeface))
 }
 
 class AnekFonts(val heavyCondensed: FontFamily, val semiBold: FontFamily, val regular: FontFamily)

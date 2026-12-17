@@ -57,8 +57,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.luffy.vaadacheck.core.Promise
 import com.luffy.vaadacheck.core.PromiseType
+import com.luffy.vaadacheck.core.plainTitle
 import com.luffy.vaadacheck.core.Status
 import com.luffy.vaadacheck.listen.HearProblem
 import com.luffy.vaadacheck.listen.HearState
@@ -74,7 +74,7 @@ import com.luffy.vaadacheck.ui.theme.StampBlue
 import com.luffy.vaadacheck.ui.theme.captionStyle
 
 @Composable
-fun ListenScreen(session: SessionViewModel, onScan: () -> Unit) {
+fun ListenScreen(session: SessionViewModel, onScan: () -> Unit, onRealReturn: () -> Unit, onReceipt: () -> Unit) {
     val context = LocalContext.current
     val hear by session.hearState.collectAsStateWithLifecycle()
     val captions by session.captions.collectAsStateWithLifecycle()
@@ -155,9 +155,16 @@ fun ListenScreen(session: SessionViewModel, onScan: () -> Unit) {
                             item,
                             onLanded = { session.contradictedStampLanded(item.id) },
                             onRemove = { session.removePromise(item.id) },
+                            onRealReturn = if (doc is DocState.Ready && item.result.promise.type == PromiseType.GUARANTEED_RETURN) {
+                                onRealReturn
+                            } else {
+                                null
+                            },
                         )
                     }
                 }
+                Spacer(Modifier.height(28.dp))
+                SecondButton("Make the Vaada Receipt", onReceipt)
             }
             Spacer(Modifier.height(24.dp))
         }
@@ -263,7 +270,7 @@ private fun CaptionArea(captions: Captions, hear: HearState?) {
 }
 
 @Composable
-private fun PromiseCard(item: CheckedPromise, onLanded: () -> Unit, onRemove: () -> Unit) {
+private fun PromiseCard(item: CheckedPromise, onLanded: () -> Unit, onRemove: () -> Unit, onRealReturn: (() -> Unit)?) {
     val r = item.result
     Column(
         Modifier
@@ -272,7 +279,7 @@ private fun PromiseCard(item: CheckedPromise, onLanded: () -> Unit, onRemove: ()
             .padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Text(r.promise.title(), style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
+        Text(r.promise.plainTitle(), style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
         SpeechBubble(r.promise.spokenText)
         // Keyed by status: when a scan changes the answer, the new stamp lands.
         key(r.status) {
@@ -286,6 +293,7 @@ private fun PromiseCard(item: CheckedPromise, onLanded: () -> Unit, onRemove: ()
         }
         Text(r.explanation, style = MaterialTheme.typography.bodyLarge)
         r.evidence?.let { PaperStrip(it) }
+        onRealReturn?.let { SecondButton("What you really earn", it) }
         TextButton(onClick = onRemove, modifier = Modifier.heightIn(min = 56.dp), shape = FormShape) {
             Text(
                 "Heard wrongly? Remove",
@@ -298,7 +306,7 @@ private fun PromiseCard(item: CheckedPromise, onLanded: () -> Unit, onRemove: ()
 
 /** Spoken words: a solid blue speech bubble, so "said" never looks like "written" (spec section 8). */
 @Composable
-private fun SpeechBubble(text: String) {
+fun SpeechBubble(text: String) {
     Column(
         Modifier
             .fillMaxWidth()
@@ -336,19 +344,3 @@ private fun TypeBox(onCheck: (String) -> Unit, onClose: () -> Unit) {
         Text("Close typing", style = MaterialTheme.typography.labelLarge, color = StampBlue)
     }
 }
-
-/** The promise in plain words, as the salesperson meant it. */
-private fun Promise.title(): String = when (type) {
-    PromiseType.LIKE_FD -> "It is like an FD"
-    PromiseType.GUARANTEED_RETURN -> when {
-        doubles -> "Your money will double"
-        rate != null -> "${rate.plain()}% return, guaranteed"
-        else -> "Guaranteed return"
-    }
-    PromiseType.WITHDRAW_ANYTIME -> "Take your money out any time"
-    PromiseType.SHORT_PAYMENT -> if (years == 1) "You pay only once" else "You pay for only $years years"
-    PromiseType.FORCED_ADDON -> "You must buy this to get the loan"
-    PromiseType.LIFE_COVER -> "It includes life cover"
-}
-
-private fun Double.plain() = if (this % 1.0 == 0.0) toInt().toString() else toString()

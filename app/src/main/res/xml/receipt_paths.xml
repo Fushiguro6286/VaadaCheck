@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Only the receipts folder can be shared (spec section 11). -->
+<paths>
+    <cache-path name="receipts" path="receipts/" />
+</paths>

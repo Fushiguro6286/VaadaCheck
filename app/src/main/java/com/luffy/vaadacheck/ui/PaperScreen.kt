@@ -44,6 +44,7 @@ import com.luffy.vaadacheck.core.DocLine
 import com.luffy.vaadacheck.core.DocType
 import com.luffy.vaadacheck.core.DocumentFacts
 import com.luffy.vaadacheck.core.Fact
+import com.luffy.vaadacheck.core.verdict
 import com.luffy.vaadacheck.ui.theme.Contradicted
 import com.luffy.vaadacheck.ui.theme.FormBlue
 import com.luffy.vaadacheck.ui.theme.Ink
@@ -63,6 +64,8 @@ fun PaperScreen(
     onSample: () -> Unit,
     onListen: () -> Unit,
     onDeleteEverything: () -> Unit,
+    onQuestions: () -> Unit = {},
+    onRealReturn: () -> Unit = {},
 ) {
     Column(Modifier.fillMaxSize().background(Paper)) {
         Column(
@@ -81,7 +84,14 @@ fun PaperScreen(
             HorizontalDivider(Modifier.padding(top = 10.dp, bottom = 32.dp), thickness = 1.dp, color = RuleLine)
             when (state) {
                 is DocState.Reading -> Reading(state)
-                is DocState.Ready -> Verdict(state.facts, state.pages)
+                is DocState.Ready -> {
+                    Verdict(state.facts, state.pages)
+                    Spacer(Modifier.height(28.dp))
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        SecondButton("Questions to ask", onQuestions)
+                        SecondButton("What you really earn", onRealReturn)
+                    }
+                }
                 DocState.NoText -> Problem(
                     "No words found on these pages.",
                     "Put the paper on a flat table in good light. Hold the phone straight above it, then scan again.",
@@ -149,13 +159,13 @@ private fun Reading(state: DocState.Reading) {
 
 @Composable
 private fun Verdict(facts: DocumentFacts, pages: Int) {
-    val (answer, color) = when (facts.type) {
-        DocType.INSURANCE -> "This is NOT an FD. It is insurance." to Contradicted
-        DocType.FD -> "This is an FD." to Written
-        DocType.UNSURE -> "Not sure. Ask the bank." to NotFound
+    val color = when (facts.type) {
+        DocType.INSURANCE -> Contradicted
+        DocType.FD -> Written
+        DocType.UNSURE -> NotFound
     }
     Text(
-        answer,
+        facts.type.verdict(),
         style = MaterialTheme.typography.displayLarge,
         color = color,
         modifier = Modifier.semantics { heading() },
@@ -272,3 +282,34 @@ private fun NoTextPreview() = VaadaCheckTheme { PaperScreen(DocState.NoText, {},
 @Preview(widthDp = 392, heightDp = 860, fontScale = 2f)
 @Composable
 private fun ReadingPreview() = VaadaCheckTheme { PaperScreen(DocState.Reading(2, 5), {}, {}, {}, {}) }
+
+/** The common page: name at the top, scrolling form in the middle, button panel at the bottom. */
+@Composable
+fun FormPage(
+    bottom: (@Composable () -> Unit)?,
+    content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit,
+) {
+    Column(Modifier.fillMaxSize().background(Paper)) {
+        Column(
+            Modifier
+                .weight(1f)
+                .windowInsetsPadding(
+                    if (bottom == null) WindowInsets.safeDrawing
+                    else WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
+                )
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 24.dp),
+        ) {
+            Spacer(Modifier.height(20.dp))
+            Text(
+                "VaadaCheck",
+                style = MaterialTheme.typography.titleLarge.copy(fontFamily = LocalAnekFonts.current.heavyCondensed),
+                color = StampBlue,
+            )
+            HorizontalDivider(Modifier.padding(top = 10.dp, bottom = 32.dp), thickness = 1.dp, color = RuleLine)
+            content()
+            Spacer(Modifier.height(24.dp))
+        }
+        if (bottom != null) BottomPanel(bottom)
+    }
+}

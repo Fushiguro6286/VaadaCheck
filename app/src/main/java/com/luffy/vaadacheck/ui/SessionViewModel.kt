@@ -18,6 +18,9 @@ import com.luffy.vaadacheck.core.PromiseChecker
 import com.luffy.vaadacheck.listen.HearState
 import com.luffy.vaadacheck.listen.PromiseTracker
 import com.luffy.vaadacheck.listen.SpeechListener
+import com.luffy.vaadacheck.receipt.ReceiptContent
+import com.luffy.vaadacheck.receipt.ReceiptItem
+import com.luffy.vaadacheck.receipt.ReceiptPdf
 import com.luffy.vaadacheck.scan.DocumentScanner
 import com.luffy.vaadacheck.scan.TextReader
 import com.luffy.vaadacheck.scan.forEachPdfPage
@@ -33,6 +36,10 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.File
+import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 /** Made-up papers bundled in the app. They are read exactly like a camera scan. */
 enum class Sample(val asset: String) {
@@ -118,6 +125,25 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
     fun removePromise(id: Long) {
         tracker.remove(id)
         heard.value = tracker.heard
+        _confirmations.update { it - id }
+    }
+
+    /** On the Receipt screen the salesperson taps "I confirm" (true) or "I don't confirm" (false). */
+    private val _confirmations = MutableStateFlow<Map<Long, Boolean>>(emptyMap())
+    val confirmations: StateFlow<Map<Long, Boolean>> = _confirmations.asStateFlow()
+
+    fun confirm(id: Long, yes: Boolean) = _confirmations.update { it + (id to yes) }
+
+    /** Writes the Vaada Receipt PDF into the app's private receipts folder. Null if writing failed. */
+    suspend fun writeReceipt(): File? {
+        val facts = (_doc.value as? DocState.Ready)?.facts
+        val items = promises.value.map { ReceiptItem(it.result, _confirmations.value[it.id]) }
+        val madeOn = LocalDateTime.now().format(DateTimeFormatter.ofPattern("d MMM yyyy 'at' h:mm a", Locale.ENGLISH))
+        return withContext(Dispatchers.IO) {
+            runCatching { ReceiptPdf.write(getApplication(), ReceiptContent.build(madeOn, facts, items)) }
+                .onFailure { Log.w(TAG, "Receipt failed: ${it.javaClass.simpleName}") }
+                .getOrNull()
+        }
     }
 
     /** Called when a CONTRADICTED stamp lands: two strong pulses, once per promise (spec section 8). */
@@ -194,6 +220,8 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
         _captions.value = Captions()
         foundAt.clear()
         vibrated.clear()
+        _confirmations.value = emptyMap()
+        ReceiptPdf.receiptsDir(getApplication()).deleteRecursively()
     }
 
     override fun onCleared() {
