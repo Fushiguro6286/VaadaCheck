@@ -1,0 +1,141 @@
+package com.luffy.vaadacheck.core
+
+/**
+ * Reads the scanned lines and decides FD, insurance or unsure, and pulls out the facts.
+ * Every fact keeps the exact line and page it came from. If two lines give different values, the fact stays empty.
+ */
+object DocumentAnalyzer {
+
+    private val INSURANCE_WORDS = listOf(
+        "insurance", "premium", "policy", "policyholder", "sum assured", "life assured", "irdai", "uin", "ulip",
+        "बीमा", "प्रीमियम", "बीमित राशि",
+    )
+    private val FD_WORDS = listOf(
+        "fixed deposit", "term deposit", "deposit receipt", "rate of interest", "dicgc", "premature withdrawal",
+        "सावधि जमा", "फिक्स्ड डिपॉज़िट",
+    )
+    /** Words that make a readable proof line for the Verdict screen. */
+    private val STRONG = setOf("insurance", "बीमा", "fixed deposit", "term deposit", "सावधि जमा", "फिक्स्ड डिपॉज़िट")
+    private const val NOT_FD = "not a fixed deposit"
+
+    // "This is not a fixed deposit" is evidence for insurance, not for FD.
+    private val notFd = Regex(
+        "not (a |an )?(fd|fixed deposit|bank deposit|term deposit|deposit)(?![a-z])|not (covered|insured) (by|under) dicgc|" +
+            "(एफडी|सावधि जमा|फिक्स्ड डिपॉजिट|जमा) नहीं",
+    )
+
+    private fun phrase(w: String): Regex {
+        val n = TextNormalizer.normalize(w)
+        return if (n.first() in 'a'..'z') Regex("(?<![a-z])${Regex.escape(n)}(?![a-z])") else Regex(Regex.escape(n))
+    }
+
+    private val insuranceRegex = INSURANCE_WORDS.associateWith(::phrase)
+    private val fdRegex = FD_WORDS.associateWith(::phrase)
+
+    private val years = Regex("(\\d+)\\s*(years?|yrs?|saal|sal|साल|वर्षों|वर्ष|बरस|baras)(?![a-z])")
+    private val rate = Regex("(\\d+(?:\\.\\d+)?)\\s*%")
+
+    private val payTermKw = Regex(
+        "premium payment term|premium paying term|payment term|paying term|(?<![a-z])ppt(?![a-z])|pay (the )?premiums?|" +
+            "प्रीमियम भुगतान|भुगतान अवधि",
+    )
+    private val policyTermKw = Regex("policy term|term of the policy|policy period|पॉलिसी अवधि|पालिसी अवधि")
+    private val yearlyKw = Regex(
+        "annual premium|yearly premium|annuali[sz]ed premium|premium per (year|annum)|वार्षिक प्रीमियम|सालाना प्रीमियम",
+    )
+    private val maturityKw = Regex("maturity|परिपक्वता")
+    private val rateKw = Regex("guaranteed|guarantee|assured|गारंटीड|गारंटी|सुनिश्चित|rate of interest|interest rate|ब्याज")
+    private val rateExclude = Regex("penalty|withdraw|loan|जुर्मान|निकासी|ऋण")
+    val notGuaranteedRe = Regex(
+        "not (be )?guaranteed|non[- ]?guaranteed|not assured|no guarantee|गारंटी नहीं|गारंटीड नहीं|सुनिश्चित नहीं|" +
+            "market risk|बाजार जोखिम",
+    )
+    private val freeRe = Regex(
+        "no penalty|without (any )?penalty|nil penalty|penalty[- ]free|no lock[- ]?in|withdraw (at )?any ?time|" +
+            "free withdrawal|बिना (किसी )?जुर्मान|कोई जुर्माना नहीं|कभी भी निकाल",
+    )
+    private val lockRe = Regex(
+        "lock[- ]?in|surrender|penalty|discontinu|withdrawal (is )?not allowed|cannot withdraw|can not withdraw|" +
+            "not permitted|लॉक[- ]?इन|सरेंडर|जुर्मान|दंड",
+    )
+    private val lifeRe = Regex(
+        "life cover|sum assured|death benefit|life insurance cover|risk cover|जीवन बीमा|बीमित राशि|मृत्यु लाभ|लाइफ कवर",
+    )
+
+    private class Line(val src: DocLine, val n: String)
+
+    fun analyze(lines: List<DocLine>): DocumentFacts {
+        val ls = lines.map { Line(it, TextNormalizer.normalize(it.text)) }
+
+        val insHits = linkedMapOf<String, MutableList<Line>>()
+        val fdHits = linkedMapOf<String, MutableList<Line>>()
+        for (l in ls) {
+            val deniesFd = notFd.containsMatchIn(l.n)
+            if (deniesFd) insHits.getOrPut(NOT_FD) { mutableListOf() } += l
+            insuranceRegex.forEach { (w, r) -> if (r.containsMatchIn(l.n)) insHits.getOrPut(w) { mutableListOf() } += l }
+            if (!deniesFd) fdRegex.forEach { (w, r) -> if (r.containsMatchIn(l.n)) fdHits.getOrPut(w) { mutableListOf() } += l }
+        }
+        val ins = insHits.size
+        val fd = fdHits.size
+        val type = when {
+            ins >= 2 && ins >= 2 * fd -> DocType.INSURANCE
+            fd >= 2 && fd >= 2 * ins -> DocType.FD
+            else -> DocType.UNSURE
+        }
+        val evidence = when (type) {
+            DocType.INSURANCE -> rankEvidence(ls, insHits)
+            DocType.FD -> rankEvidence(ls, fdHits)
+            DocType.UNSURE -> emptyList()
+        }
+
+        fun <T> each(read: (Int, Line) -> Pair<T, DocLine>?) = ls.indices.mapNotNull { read(it, ls[it]) }
+
+        return DocumentFacts(
+            type = type,
+            typeEvidence = evidence,
+            paymentYears = agree(each { i, _ -> valueAfter(ls, i, payTermKw, ::firstYears) }),
+            policyYears = agree(each { i, _ -> valueAfter(ls, i, policyTermKw, ::firstYears) }),
+            yearlyPayment = agree(each { i, _ -> valueAfter(ls, i, yearlyKw) { TextNormalizer.amounts(it).firstOrNull() } }),
+            maturityAmount = agree(each { i, _ -> valueAfter(ls, i, maturityKw) { TextNormalizer.amounts(it).firstOrNull() } }),
+            guaranteedRate = agree(each { _, l ->
+                if (!rateKw.containsMatchIn(l.n) || rateExclude.containsMatchIn(l.n) || notGuaranteedRe.containsMatchIn(l.n)) null
+                else rate.find(l.n)?.groupValues?.get(1)?.toDouble()?.takeIf { it in 0.01..50.0 }?.let { it to l.src }
+            }),
+            notGuaranteed = ls.firstOrNull { notGuaranteedRe.containsMatchIn(it.n) }?.src,
+            lockIn = ls.firstOrNull { lockRe.containsMatchIn(it.n) && !freeRe.containsMatchIn(it.n) }?.src,
+            freeWithdrawal = ls.firstOrNull { freeRe.containsMatchIn(it.n) }?.src,
+            lifeCover = ls.firstOrNull { lifeRe.containsMatchIn(it.n) }?.src,
+        )
+    }
+
+    /** "This is not a fixed deposit" lines first, then lines with a plain word like "insurance", in page order. */
+    private fun rankEvidence(all: List<Line>, hits: Map<String, List<Line>>): List<DocLine> {
+        val notFdLines = hits[NOT_FD].orEmpty().toSet()
+        val strongLines = hits.filterKeys { it in STRONG }.values.flatten().toSet()
+        return hits.values.flatten().distinct()
+            .sortedWith(
+                compareBy<Line>({ if (it in notFdLines) 0 else if (it in strongLines) 1 else 2 }, { all.indexOf(it) }),
+            )
+            .take(3)
+            .map { it.src }
+    }
+
+    private fun firstYears(s: String): Int? = years.find(s)?.groupValues?.get(1)?.toIntOrNull()?.takeIf { it in 1..100 }
+
+    /**
+     * The value written after [keyword] on line [i]. When the line is only a short label (OCR often splits
+     * a table row in two), the value may be on the next line of the same page. The fact points at the label line.
+     */
+    private fun <T> valueAfter(ls: List<Line>, i: Int, keyword: Regex, read: (String) -> T?): Pair<T, DocLine>? {
+        val l = ls[i]
+        val m = keyword.find(l.n) ?: return null
+        read(l.n.substring(m.range.last + 1))?.let { return it to l.src }
+        val next = ls.getOrNull(i + 1) ?: return null
+        val labelOnly = l.n.none { it.isDigit() } && l.n.split(' ').size <= 6
+        if (labelOnly && next.src.page == l.src.page) read(next.n)?.let { return it to l.src }
+        return null
+    }
+
+    private fun <T> agree(found: List<Pair<T, DocLine>>): Fact<T>? =
+        if (found.isNotEmpty() && found.map { it.first }.distinct().size == 1) Fact(found[0].first, found[0].second) else null
+}
