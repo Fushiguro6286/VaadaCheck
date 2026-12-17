@@ -3,13 +3,21 @@ package com.luffy.vaadacheck.ui
 import android.app.Application
 import android.net.Uri
 import android.os.SystemClock
+import android.os.VibrationEffect
+import android.os.VibratorManager
 import android.util.Log
+import androidx.annotation.RequiresApi
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.google.mlkit.vision.common.InputImage
+import com.luffy.vaadacheck.core.CheckResult
 import com.luffy.vaadacheck.core.DocLine
 import com.luffy.vaadacheck.core.DocumentAnalyzer
 import com.luffy.vaadacheck.core.DocumentFacts
+import com.luffy.vaadacheck.core.PromiseChecker
+import com.luffy.vaadacheck.listen.HearState
+import com.luffy.vaadacheck.listen.PromiseTracker
+import com.luffy.vaadacheck.listen.SpeechListener
 import com.luffy.vaadacheck.scan.DocumentScanner
 import com.luffy.vaadacheck.scan.TextReader
 import com.luffy.vaadacheck.scan.forEachPdfPage
@@ -17,8 +25,12 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -38,6 +50,11 @@ sealed interface DocState {
     data object ScannerUnavailable : DocState
 }
 
+/** The last finished sentences and the one being heard now. Words only: never saved or logged. */
+data class Captions(val done: List<String> = emptyList(), val now: String = "")
+
+data class CheckedPromise(val id: Long, val result: CheckResult)
+
 /**
  * The whole session lives here, in memory only: nothing is written to disk.
  * Scanned page images are deleted as soon as their words are read.
@@ -50,8 +67,66 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
     private val reader by readerLazy
     private var job: Job? = null
 
+    private val tracker = PromiseTracker()
+    private val heard = MutableStateFlow(tracker.heard)
+
+    /** Every heard promise checked against the current paper, newest first. Scanning later re-checks them. */
+    val promises: StateFlow<List<CheckedPromise>> = combine(_doc, heard) { doc, list ->
+        val facts = (doc as? DocState.Ready)?.facts
+        list.map { CheckedPromise(it.id, PromiseChecker.check(it.promise, facts)) }
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    private val _captions = MutableStateFlow(Captions())
+    val captions: StateFlow<Captions> = _captions.asStateFlow()
+
+    private val speech = SpeechListener(app, ::onHeard) { speechStartedAt = SystemClock.elapsedRealtime() }
+    val hearState: StateFlow<HearState> = speech.state
+
+    private var speechStartedAt = 0L
+    private val foundAt = mutableMapOf<Long, Long>()
+    private val vibrated = mutableSetOf<Long>()
+    private val vibrator = app.getSystemService(VibratorManager::class.java).defaultVibrator
+
     init {
         DocumentScanner.prepare(app)
+    }
+
+    fun startListening() = speech.start()
+    fun stopListening() = speech.stop()
+    fun useOnlineSpeech() = speech.useOnline()
+    @RequiresApi(33)
+    fun downloadHindi() = speech.downloadHindi()
+
+    @RequiresApi(33)
+    fun checkHindiAgain() = speech.checkHindi()
+
+    /** Typed by the user in a noisy place: checked exactly like speech. */
+    fun typed(text: String) {
+        if (text.isNotBlank()) {
+            speechStartedAt = SystemClock.elapsedRealtime()
+            onHeard(text.trim(), final = true)
+        }
+    }
+
+    private fun onHeard(text: String, final: Boolean) {
+        _captions.update { if (final) Captions((it.done + text).takeLast(2), "") else it.copy(now = text) }
+        val now = SystemClock.elapsedRealtime()
+        tracker.hear(text, final).forEach { foundAt[it] = now }
+        heard.value = tracker.heard
+    }
+
+    fun removePromise(id: Long) {
+        tracker.remove(id)
+        heard.value = tracker.heard
+    }
+
+    /** Called when a CONTRADICTED stamp lands: two strong pulses, once per promise (spec section 8). */
+    fun contradictedStampLanded(id: Long) {
+        if (!vibrated.add(id)) return
+        vibrator.vibrate(VibrationEffect.createWaveform(longArrayOf(0, 220, 140, 220), intArrayOf(0, 255, 0, 255), -1))
+        val now = SystemClock.elapsedRealtime()
+        // Timing only, for the "under 5 seconds" target. Never the words.
+        Log.i(TAG, "Vibration: ${now - (foundAt[id] ?: now)} ms after the promise was found, ${now - speechStartedAt} ms after speech began")
     }
 
     fun scannerFailed() {
@@ -109,13 +184,20 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** "Delete everything": forget the paper and all its facts. */
+    /** "Delete everything": forget the paper, its facts, every heard promise and the captions. */
     fun deleteEverything() {
         job?.cancel()
+        speech.stop()
         _doc.value = DocState.Empty
+        tracker.clear()
+        heard.value = tracker.heard
+        _captions.value = Captions()
+        foundAt.clear()
+        vibrated.clear()
     }
 
     override fun onCleared() {
+        speech.stop()
         if (readerLazy.isInitialized()) reader.close()
     }
 

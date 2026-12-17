@@ -17,6 +17,7 @@ import com.luffy.vaadacheck.scan.DocumentScanner
 object Routes {
     const val HOME = "home"
     const val PAPER = "paper"
+    const val CONSENT = "consent"
     const val LISTEN = "listen"
     const val SAMPLE = "sample"
 }
@@ -55,7 +56,7 @@ fun VaadaNavHost(session: SessionViewModel = viewModel()) {
         composable(Routes.HOME) {
             HomeScreen(
                 onScan = startScan,
-                onListen = { nav.navigate(Routes.LISTEN) },
+                onListen = { nav.navigate(Routes.CONSENT) },
                 onSample = { nav.navigate(Routes.SAMPLE) },
             )
         }
@@ -71,13 +72,20 @@ fun VaadaNavHost(session: SessionViewModel = viewModel()) {
                 state = state,
                 onScan = startScan,
                 onSample = { nav.navigate(Routes.SAMPLE) },
-                onListen = { nav.navigate(Routes.LISTEN) },
+                onListen = { nav.navigate(Routes.CONSENT) },
                 onDeleteEverything = {
                     session.deleteEverything()
                     nav.popBackStack(Routes.HOME, inclusive = false)
                 },
             )
         }
-        composable(Routes.LISTEN) { NotBuiltYetScreen("Listening", 4) { nav.popBackStack() } }
+        // Consent is asked every time, before the microphone starts.
+        composable(Routes.CONSENT) {
+            ConsentScreen(
+                onAgreed = { nav.navigate(Routes.LISTEN) { popUpTo(Routes.CONSENT) { inclusive = true } } },
+                onDecline = { nav.popBackStack() },
+            )
+        }
+        composable(Routes.LISTEN) { ListenScreen(session, onScan = startScan) }
     }
 }

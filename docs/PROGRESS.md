@@ -31,14 +31,23 @@ Update this after every step, so a new session can continue.
   - Reading speed (sample PDFs, debug build): 215-620 ms per page (target under 3 s). Logged as numbers only.
   - Merged manifest: no CAMERA. INTERNET + ACCESS_NETWORK_STATE come from ML Kit / Play services. Exported in debug: MainActivity, plus PreviewActivity and ComponentActivity from debug-only tooling, and ProfileInstallReceiver (needs DUMP). Recheck in the release build in step 7.
 
+- **Step 4 (17 Dec):** Consent, Listen, captions, promise cards, stamps, vibration, typed input. 101 tests, 101 pass (5 new: PromiseTracker).
+  - `listen/SpeechListener.kt`: on-device SpeechRecognizer first, hi-IN, partial results, prefer offline, language switch hi-IN/en-IN high precision (API 34+). Checks Hindi with `checkRecognitionSupport` (33+), offers download, checks again after. Restarts after silence; no-match/timeout are normal. Busy/client errors: fresh recognizer, give up after 5. Online recognizer only after the user agrees on screen; badge then says "Online". API levels checked in the SDK's api-versions.xml; rules (main thread, `<queries>`, destroy) from the SpeechRecognizer reference page.
+  - `listen/PromiseTracker.kt` (pure Kotlin, tested): growing partial results give one card per promise; a repeated promise shows again only if its number changes; removed promises can be heard again.
+  - `ui/ConsentScreen.kt` (every time, spec wording), RECORD_AUDIO asked only after "Salesperson agrees". `ui/ListenScreen.kt`: badge, 28sp captions, cards (said bubble, stamp, reason, written strip with page), "Heard wrongly? Remove", typing, every problem state. `NotBuiltYetScreen` deleted.
+  - Vibration: two strong pulses when a CONTRADICTED stamp lands, once per promise (ViewModel keeps the set, so scrolling or coming back does not buzz again).
+  - Tested on the phone: Hindi speech pack was missing -> "Download Hindi speech" screen -> user tapped Google's 61 MB download -> installed=[en-US, hi-IN]. Typed demo sentence with Sample Life scanned: 2 cards, both CONTRADICTED (page 5 "not guaranteed", page 1 "life insurance policy"), vibration 0.47 s after the promise was found. Mic stops on Home and on Stop (checked in `dumpsys audio`: the recording is by `com.google.android.as`, the on-device service). Listening in airplane mode: "On this phone", no errors. Consent and Listen at 200% text.
+  - Not tested: real spoken words (the computer's voice did not reach the phone). en-IN is not installed on the phone, only en-US, so the language switch may skip English. 10-minute memory test not done yet.
+
 ## Phone
 vivo T4x 5G (V2437), Android 15 / API 35, Funtouch OS 15, Dimensity 7300 (MT6878), ~6 GB RAM, 1080x2408 @ 440 dpi, serial 10MF8XFZDD0007C.
 Has Android System Intelligence (`com.google.android.as`) with an on-device speech service. Hindi offline support not yet checked.
 `android install` does not exist in CLI 1.0: use `adb install -r` or `android run --apks=...`.
 
 ## Next
-- Step 3 checkpoint: user prints `samples/sample-life.pdf`, scans it, and checks the answer and page.
-- Then step 4: Consent, Listen, captions, promise cards, stamps, vibration, typed input. Delete `NotBuiltYetScreen` there.
+- Step 3 checkpoint still open: user prints `samples/sample-life.pdf`, scans it, and checks the answer and page.
+- Step 4 checkpoint: user says "Sir, 12% guaranteed milega" to the phone and it vibrates within 5 seconds.
+- Then step 5: Questions, Real return, Receipt PDF, sharing.
 
 ## Open decisions
 - **Kotlin 2.4.0 for LiteRT-LM: approved and done in step 1.** Tested in a throwaway copy on 17 Dec: LiteRT-LM 0.18.0 fails to compile with Kotlin 2.2.10 ("metadata is 2.4.0, expected 2.2.0"). With Kotlin 2.4.0 (toml `kotlin = "2.4.0"` plus `classpath("org.jetbrains.kotlin:kotlin-gradle-plugin:2.4.0")` in the root `buildscript`) and AGP 9.3.3, `assembleDebug` passes. Only compiled, not run on a phone.
@@ -46,7 +55,6 @@ Has Android System Intelligence (`com.google.android.as`) with an on-device spee
 ## Known problems
 - Patterns are tuned on the spec's lines. Real speech will bring other wordings: test with real people in step 4 and add lines to the tests.
 - User still has to check the RBI rule card wording against the RBI document before submitting.
-- `ui/NotBuiltYetScreen.kt` now stands in only for Listen. Delete it in step 4.
 - Not yet tested: scanning a real printed page with the camera (user does this at the checkpoint), a real bank paper, a gallery photo (only files in our own storage are deleted, gallery photos are left alone).
 - Debug APK is 79 MB (text models for every CPU type). Limit to arm64-v8a for the release build in step 7.
 - The scanner needs one download by Play services while online. On this phone it is already there (it opened in airplane mode).
