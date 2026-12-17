@@ -2,6 +2,8 @@ package com.luffy.vaadacheck
 
 import android.graphics.Color
 import android.os.Bundle
+import android.os.Process
+import android.os.SystemClock
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -16,5 +18,11 @@ class MainActivity : ComponentActivity() {
         val light = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
         enableEdgeToEdge(statusBarStyle = light, navigationBarStyle = light)
         setContent { VaadaCheckTheme { VaadaNavHost() } }
+        // Cold start only: from the process starting to the first frame being drawn (spec section 12).
+        if (savedInstanceState == null && Perf.numbers.value.appOpenMs == null) {
+            window.decorView.post {
+                Perf.update { it.copy(appOpenMs = SystemClock.uptimeMillis() - Process.getStartUptimeMillis()) }
+            }
+        }
     }
 }

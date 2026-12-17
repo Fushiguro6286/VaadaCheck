@@ -7,7 +7,8 @@ import com.luffy.vaadacheck.core.PromiseType
 
 // Pure Kotlin, unit tested. Speech arrives as growing partial results, then one final result per sentence.
 
-data class HeardPromise(val id: Long, val promise: Promise)
+/** [byAi]: found by Gemma, not by the fixed patterns. The fixed rules still decide its status. */
+data class HeardPromise(val id: Long, val promise: Promise, val byAi: Boolean = false)
 
 /** Turns partial and final speech into one list of promises, newest first, without duplicates. */
 class PromiseTracker {
@@ -36,6 +37,14 @@ class PromiseTracker {
         }
         if (final) inThisSentence.clear()
         return new
+    }
+
+    /** A promise Gemma found in a finished sentence where the patterns found nothing. Null if already heard. */
+    fun addFromAi(p: Promise): Long? {
+        if (!log.accept(p)) return null
+        val h = HeardPromise(nextId++, p, byAi = true)
+        heard = listOf(h) + heard
+        return h.id
     }
 
     /** The user says it was heard wrongly. It can be heard again later. */

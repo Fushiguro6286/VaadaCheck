@@ -13,7 +13,7 @@ enum class BlockStyle { TITLE, HEADING, BODY }
 data class Block(val text: String, val style: BlockStyle)
 
 /** [confirmed]: true = the salesperson confirmed, false = did not, null = not asked. */
-data class ReceiptItem(val result: CheckResult, val confirmed: Boolean?)
+data class ReceiptItem(val result: CheckResult, val confirmed: Boolean?, val byAi: Boolean = false)
 
 object ReceiptContent {
     const val FOOTER = "Made by VaadaCheck from text read by a phone. It can contain mistakes. Check the original document."
@@ -29,6 +29,7 @@ object ReceiptContent {
             add(Block("They said: “${r.promise.spokenText}”", BlockStyle.BODY))
             add(Block("${r.status.word().uppercase()}. ${r.explanation}", BlockStyle.BODY))
             r.evidence?.let { add(Block("Written on page ${it.page}: “${it.text}”", BlockStyle.BODY)) }
+            if (item.byAi) add(Block("Found by the AI on this phone. The same fixed rules checked it.", BlockStyle.BODY))
             val answer = when (item.confirmed) {
                 true -> "confirmed this promise."
                 false -> "did not confirm this promise."

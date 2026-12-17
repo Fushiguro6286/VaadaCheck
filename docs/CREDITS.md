@@ -20,8 +20,9 @@ Every library, font, model and AI tool used, with its licence. Update when somet
 | JUnit | 4.13.2 | Eclipse Public License 1.0 |
 | AndroidX Test, Espresso | 1.1.5 / 3.5.1 | Apache 2.0 |
 
+| LiteRT-LM (`com.google.ai.edge.litertlm:litertlm-android`) | 0.18.0 | Apache 2.0 |
+
 ## Planned (added to this table when they are actually used)
-- LiteRT-LM (`litertlm-android`): Apache 2.0.
 - Gemma 4 E2B (`litert-community/gemma-4-E2B-it-litert-lm`): Gemma Terms of Use. The model file is not shipped in the app or the repository.
 
 ## AI tools

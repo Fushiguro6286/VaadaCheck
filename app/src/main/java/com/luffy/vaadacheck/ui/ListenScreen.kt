@@ -57,6 +57,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.luffy.vaadacheck.ai.GemmaState
 import com.luffy.vaadacheck.core.PromiseType
 import com.luffy.vaadacheck.core.plainTitle
 import com.luffy.vaadacheck.core.Status
@@ -89,7 +90,15 @@ fun ListenScreen(session: SessionViewModel, onScan: () -> Unit, onRealReturn: ()
     LaunchedEffect(allowed) { if (allowed) session.startListening() }
     // The microphone never runs in the background or after leaving this screen (spec section 12).
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { session.stopListening() }
-    DisposableEffect(Unit) { onDispose { session.stopListening() } }
+    DisposableEffect(Unit) {
+        session.listenScreen(open = true)
+        onDispose {
+            session.stopListening()
+            session.listenScreen(open = false)
+        }
+    }
+    val gemmaOn by session.gemmaOn.collectAsStateWithLifecycle()
+    val gemmaState by session.gemma.state.collectAsStateWithLifecycle()
 
     val scroll = rememberScrollState()
     LaunchedEffect(promises.firstOrNull()?.id) { scroll.animateScrollTo(0) }
@@ -119,6 +128,10 @@ fun ListenScreen(session: SessionViewModel, onScan: () -> Unit, onRealReturn: ()
                 ModeBadge(if (noMic) HearState.Off else hear)
             }
             HorizontalDivider(Modifier.padding(top = 10.dp, bottom = 24.dp), thickness = 1.dp, color = RuleLine)
+            if (gemmaOn) {
+                Text(gemmaLine(gemmaState), style = MaterialTheme.typography.bodyLarge)
+                Spacer(Modifier.height(16.dp))
+            }
 
             CaptionArea(captions, if (noMic) null else hear)
             val problem = if (noMic) PROBLEM_NO_MIC else problemText(hear)
@@ -293,6 +306,7 @@ private fun PromiseCard(item: CheckedPromise, onLanded: () -> Unit, onRemove: ()
         }
         Text(r.explanation, style = MaterialTheme.typography.bodyLarge)
         r.evidence?.let { PaperStrip(it) }
+        if (item.byAi) Text(AI_FOUND, style = MaterialTheme.typography.bodyLarge)
         onRealReturn?.let { SecondButton("What you really earn", it) }
         TextButton(onClick = onRemove, modifier = Modifier.heightIn(min = 56.dp), shape = FormShape) {
             Text(
@@ -343,4 +357,14 @@ private fun TypeBox(onCheck: (String) -> Unit, onClose: () -> Unit) {
     TextButton(onClick = onClose, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp), shape = FormShape) {
         Text("Close typing", style = MaterialTheme.typography.labelLarge, color = StampBlue)
     }
+}
+
+const val AI_FOUND = "Found by the AI on this phone. The same fixed rules checked it."
+
+/** One plain line about the extra Gemma check, shown only when it is switched on. */
+fun gemmaLine(state: GemmaState): String = when (state) {
+    GemmaState.Off, GemmaState.Loading -> "Extra AI check: getting ready. Checking already works without it."
+    is GemmaState.Ready -> "Extra AI check: on, on this phone."
+    GemmaState.NoModel -> "Extra AI check: the Gemma file is not on this phone. Checking works without it."
+    GemmaState.Failed -> "Extra AI check: could not start. Checking works without it."
 }

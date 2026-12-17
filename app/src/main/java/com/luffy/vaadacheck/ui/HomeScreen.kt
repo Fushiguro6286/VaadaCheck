@@ -48,7 +48,7 @@ import com.luffy.vaadacheck.ui.theme.VaadaCheckTheme
 val FormShape = RoundedCornerShape(8.dp)
 
 @Composable
-fun HomeScreen(onScan: () -> Unit, onListen: () -> Unit, onSample: () -> Unit) {
+fun HomeScreen(onScan: () -> Unit, onListen: () -> Unit, onSample: () -> Unit, onDiagnostics: () -> Unit = {}) {
     Column(Modifier.fillMaxSize().background(Paper)) {
         // Top: the question. Scrolls on its own, so the buttons stay under the thumb at 200% text.
         BoxWithConstraints(
@@ -89,7 +89,14 @@ fun HomeScreen(onScan: () -> Unit, onListen: () -> Unit, onSample: () -> Unit) {
                     modifier = Modifier.align(Alignment.CenterHorizontally).padding(vertical = 32.dp),
                     tilt = -5f, spokenLabel = "Check before you sign",
                 )
-                Spacer(Modifier.height(8.dp))
+                // Out of the thumb panel on purpose: for the team and judges, not the main path.
+                TextButton(onClick = onDiagnostics, modifier = Modifier.heightIn(min = 56.dp), shape = FormShape) {
+                    Text(
+                        "Diagnostics",
+                        style = MaterialTheme.typography.bodyLarge.copy(textDecoration = TextDecoration.Underline),
+                        color = StampBlue,
+                    )
+                }
             }
         }
 

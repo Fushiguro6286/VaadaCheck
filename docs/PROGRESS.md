@@ -47,6 +47,16 @@ Update this after every step, so a new session can continue.
   - Entry points: Paper screen ("Questions to ask", "What you really earn"), each money-promise card on Listen, "Make the Vaada Receipt" under the cards and on Real return.
   - Tested on the phone: all screens at 100% and 200% text; sample flow in airplane mode; PDF made (71 KB, 1 page); share sheet opened with `vaada-receipt.pdf`; PDF text read back on the computer and matches (statuses, pages, answers, footer); Read aloud started and stopped; Delete everything leaves only `files/profileInstalled`; mic stops when leaving Listen; Back goes Receipt -> Real return -> Paper -> Home.
   - Not tested: opening the PDF in another app (the checkpoint, for the user); how the PDF looks (no PDF renderer on this computer, only its text was checked); the Read aloud voice (I can't hear the phone).
+- **Step 5 checkpoint passed (17 Dec):** user shared the receipt; it opened in Google Drive and looked right.
+- **Step 6, part 1 (17 Dec):** Gemma layer and Diagnostics, everything except running the model. 114 tests, 114 pass (8 new: Gemma reply check; 1 new: AI promise in the tracker).
+  - `litertlm-android` 0.18.0 added; `uses-native-library` libvndksupport.so and libOpenCL.so (optional). API checked with javap on the 0.18.0 AAR and the official LiteRT-LM skill. No new permissions or exported components (merged manifest checked).
+  - `ai/GemmaEngine.kt`: one thread owns the engine; load off the main thread, GPU then CPU; engine stored only after `initialize()` returns; new conversation per check, temperature 0.1, thinking off, 120 tokens max, 8 s limit then `cancelProcess()`; conversation closed before engine; a lock keeps check and release apart. If the GPU fails at the first reply, the next load uses the CPU.
+  - `ai/GemmaPromiseFinder.kt` (pure, tested): spec instruction word for word; reply accepted only if it is one flat JSON object, the type is known, and the quote is in the sentence. A rate or years is kept only if that number is in the sentence.
+  - Gemma runs only on finished sentences (and typed text) where the patterns found nothing. Off by default; loads only while the switch is on and Listen is open; released when Listen closes, when the switch goes off, and on `onTrimMemory` (background or low memory). Cards and the PDF say "Found by the AI on this phone. The same fixed rules checked it."
+  - `ui/DiagnosticsScreen.kt` (link at the bottom of Home): app open (process start to first frame), slowest page of the last paper, spoken promise to vibration (from the start of that promise's sentence), memory every 30 s while Listen is open (start, now, highest), Gemma state, load time, backend and check counts. Each row says "Meets the target", "Misses the target" or "Not measured yet".
+  - Tested on the phone, airplane mode: Gemma off: demo works. Gemma on without the model file: Listen says "the Gemma file is not on this phone. Checking works without it", demo still gives 2 CONTRADICTED. Measured: open 1.6 s, slowest page 0.6 s (5 pages: 625, 305, 320, 297, 347 ms), promise to vibration 0.45 s. Diagnostics at 100% and 200%.
+  - Fixed: speech-to-vibration used the start of the latest speech, so room noise after typing made it look shorter than "found to vibration". Now it uses the start of the sentence that held the promise.
+  - Not tested yet: Gemma itself (no model file yet), GPU vs CPU on this phone, Gemma memory use, 10-minute listening run. Debug APK is now 132 MB (LiteRT-LM native code for every CPU type); arm64 only in step 7.
 
 ## Phone
 vivo T4x 5G (V2437), Android 15 / API 35, Funtouch OS 15, Dimensity 7300 (MT6878), ~6 GB RAM, 1080x2408 @ 440 dpi, serial 10MF8XFZDD0007C.
@@ -55,8 +65,8 @@ Has Android System Intelligence (`com.google.android.as`) with an on-device spee
 
 ## Next
 - Step 3 checkpoint still open: user prints `samples/sample-life.pdf`, scans it, and checks the answer and page.
-- Step 5 checkpoint: user shares the Vaada Receipt and it opens in another app.
-- Then step 6: Gemma (LiteRT-LM) and the Diagnostics screen. Skip first if behind.
+- Step 6 part 2: user downloads `gemma-4-E2B-it.litertlm` (2.6 GB); copy it with adb into the app's `files/`; test Gemma on/off in airplane mode (the step 6 checkpoint).
+- Then step 7: error states, TalkBack, rotation, icon, security, release APK.
 
 ## Open decisions
 - **Kotlin 2.4.0 for LiteRT-LM: approved and done in step 1.** Tested in a throwaway copy on 17 Dec: LiteRT-LM 0.18.0 fails to compile with Kotlin 2.2.10 ("metadata is 2.4.0, expected 2.2.0"). With Kotlin 2.4.0 (toml `kotlin = "2.4.0"` plus `classpath("org.jetbrains.kotlin:kotlin-gradle-plugin:2.4.0")` in the root `buildscript`) and AGP 9.3.3, `assembleDebug` passes. Only compiled, not run on a phone.

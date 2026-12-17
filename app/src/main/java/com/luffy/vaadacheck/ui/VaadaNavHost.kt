@@ -23,6 +23,7 @@ object Routes {
     const val QUESTIONS = "questions"
     const val REAL_RETURN = "real-return"
     const val RECEIPT = "receipt"
+    const val DIAGNOSTICS = "diagnostics"
 }
 
 @Composable
@@ -61,8 +62,10 @@ fun VaadaNavHost(session: SessionViewModel = viewModel()) {
                 onScan = startScan,
                 onListen = { nav.navigate(Routes.CONSENT) },
                 onSample = { nav.navigate(Routes.SAMPLE) },
+                onDiagnostics = { nav.navigate(Routes.DIAGNOSTICS) },
             )
         }
+        composable(Routes.DIAGNOSTICS) { DiagnosticsScreen(session) }
         composable(Routes.SAMPLE) {
             SampleScreen(onPick = {
                 session.readSample(it)

@@ -1,5 +1,14 @@
 package com.luffy.vaadacheck.ui
 
+import android.content.ComponentCallbacks2
+import android.content.res.Configuration
+import android.os.Debug
+import com.luffy.vaadacheck.Perf
+import com.luffy.vaadacheck.ai.GemmaEngine
+import com.luffy.vaadacheck.ai.GemmaPromiseFinder
+import com.luffy.vaadacheck.ai.GemmaState
+import com.luffy.vaadacheck.core.PromiseFinder
+import kotlinx.coroutines.delay
 import android.app.Application
 import android.net.Uri
 import android.os.SystemClock
@@ -60,7 +69,7 @@ sealed interface DocState {
 /** The last finished sentences and the one being heard now. Words only: never saved or logged. */
 data class Captions(val done: List<String> = emptyList(), val now: String = "")
 
-data class CheckedPromise(val id: Long, val result: CheckResult)
+data class CheckedPromise(val id: Long, val result: CheckResult, val byAi: Boolean = false)
 
 /**
  * The whole session lives here, in memory only: nothing is written to disk.
@@ -80,7 +89,7 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
     /** Every heard promise checked against the current paper, newest first. Scanning later re-checks them. */
     val promises: StateFlow<List<CheckedPromise>> = combine(_doc, heard) { doc, list ->
         val facts = (doc as? DocState.Ready)?.facts
-        list.map { CheckedPromise(it.id, PromiseChecker.check(it.promise, facts)) }
+        list.map { CheckedPromise(it.id, PromiseChecker.check(it.promise, facts), it.byAi) }
     }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     private val _captions = MutableStateFlow(Captions())
@@ -91,11 +100,69 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
 
     private var speechStartedAt = 0L
     private val foundAt = mutableMapOf<Long, Long>()
+    // When the sentence holding each promise began: later speech must not move it.
+    private val saidAt = mutableMapOf<Long, Long>()
     private val vibrated = mutableSetOf<Long>()
     private val vibrator = app.getSystemService(VibratorManager::class.java).defaultVibrator
 
+    /** Gemma: off by default, the app works fully without it. Loaded only while the switch is on and Listen is open. */
+    val gemma = GemmaEngine(app)
+    private val _gemmaOn = MutableStateFlow(false)
+    val gemmaOn: StateFlow<Boolean> = _gemmaOn.asStateFlow()
+    private var listenOpen = false
+    private var memoryJob: Job? = null
+
+    private val lowMemory = object : ComponentCallbacks2 {
+        override fun onTrimMemory(level: Int) {
+            // Includes the app going to the background. The fixed rules keep working without Gemma.
+            if (level >= ComponentCallbacks2.TRIM_MEMORY_BACKGROUND) viewModelScope.launch { gemma.release() }
+        }
+        override fun onConfigurationChanged(newConfig: Configuration) = Unit
+        @Deprecated("Required override") override fun onLowMemory() { viewModelScope.launch { gemma.release() } }
+    }
+
     init {
         DocumentScanner.prepare(app)
+        app.registerComponentCallbacks(lowMemory)
+    }
+
+    fun setGemma(on: Boolean) {
+        _gemmaOn.value = on
+        viewModelScope.launch { if (on && listenOpen) gemma.load() else if (!on) gemma.release() }
+    }
+
+    /** The Listen screen tells us when it opens and closes: Gemma lives only while it is open. */
+    fun listenScreen(open: Boolean) {
+        listenOpen = open
+        memoryJob?.cancel()
+        if (open) {
+            if (_gemmaOn.value) viewModelScope.launch { gemma.load() }
+            memoryJob = viewModelScope.launch { watchMemory() }
+        } else {
+            viewModelScope.launch { gemma.release() }
+        }
+    }
+
+    /** For the 10-minute test: memory every 30 seconds while Listen is open. */
+    private suspend fun watchMemory() {
+        val start = SystemClock.elapsedRealtime()
+        val first = memoryMb()
+        Perf.update { it.copy(memoryStartMb = first, memoryNowMb = first, memoryPeakMb = first, listenMinutes = 0.0) }
+        while (true) {
+            delay(30_000)
+            val mb = memoryMb()
+            Perf.update {
+                it.copy(
+                    memoryNowMb = mb,
+                    memoryPeakMb = maxOf(mb, it.memoryPeakMb ?: mb),
+                    listenMinutes = (SystemClock.elapsedRealtime() - start) / 60_000.0,
+                )
+            }
+        }
+    }
+
+    private suspend fun memoryMb(): Int = withContext(Dispatchers.Default) {
+        Debug.MemoryInfo().also { Debug.getMemoryInfo(it) }.totalPss / 1024
     }
 
     fun startListening() = speech.start()
@@ -118,8 +185,40 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
     private fun onHeard(text: String, final: Boolean) {
         _captions.update { if (final) Captions((it.done + text).takeLast(2), "") else it.copy(now = text) }
         val now = SystemClock.elapsedRealtime()
-        tracker.hear(text, final).forEach { foundAt[it] = now }
+        tracker.hear(text, final).forEach {
+            foundAt[it] = now
+            saidAt[it] = speechStartedAt
+        }
         heard.value = tracker.heard
+        // Gemma only looks at finished sentences where the fixed patterns found nothing.
+        if (final && _gemmaOn.value && PromiseFinder.find(text).isEmpty()) askGemma(text)
+    }
+
+    private fun askGemma(sentence: String) = viewModelScope.launch {
+        if (gemma.state.value !is GemmaState.Ready) return@launch
+        val said = speechStartedAt
+        val start = SystemClock.elapsedRealtime()
+        val reply = gemma.ask(sentence)
+        val ms = SystemClock.elapsedRealtime() - start
+        val verdict = reply?.let { GemmaPromiseFinder.read(it, sentence) }
+        Perf.update {
+            it.copy(
+                gemmaChecks = it.gemmaChecks + 1,
+                gemmaLastMs = ms,
+                gemmaFound = it.gemmaFound + if (verdict is GemmaPromiseFinder.Verdict.Found) 1 else 0,
+                gemmaRejected = it.gemmaRejected + if (verdict == GemmaPromiseFinder.Verdict.Rejected) 1 else 0,
+                gemmaSkipped = it.gemmaSkipped + if (verdict == null) 1 else 0,
+            )
+        }
+        // Only the outcome and timing, never the sentence or the reply.
+        Log.i(TAG, "Gemma check: ${verdict?.javaClass?.simpleName ?: "no reply"} in $ms ms")
+        if (verdict is GemmaPromiseFinder.Verdict.Found) {
+            tracker.addFromAi(verdict.promise)?.let {
+                foundAt[it] = SystemClock.elapsedRealtime()
+                saidAt[it] = said
+            }
+            heard.value = tracker.heard
+        }
     }
 
     fun removePromise(id: Long) {
@@ -137,7 +236,7 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
     /** Writes the Vaada Receipt PDF into the app's private receipts folder. Null if writing failed. */
     suspend fun writeReceipt(): File? {
         val facts = (_doc.value as? DocState.Ready)?.facts
-        val items = promises.value.map { ReceiptItem(it.result, _confirmations.value[it.id]) }
+        val items = promises.value.map { ReceiptItem(it.result, _confirmations.value[it.id], it.byAi) }
         val madeOn = LocalDateTime.now().format(DateTimeFormatter.ofPattern("d MMM yyyy 'at' h:mm a", Locale.ENGLISH))
         return withContext(Dispatchers.IO) {
             runCatching { ReceiptPdf.write(getApplication(), ReceiptContent.build(madeOn, facts, items)) }
@@ -152,7 +251,9 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
         vibrator.vibrate(VibrationEffect.createWaveform(longArrayOf(0, 220, 140, 220), intArrayOf(0, 255, 0, 255), -1))
         val now = SystemClock.elapsedRealtime()
         // Timing only, for the "under 5 seconds" target. Never the words.
-        Log.i(TAG, "Vibration: ${now - (foundAt[id] ?: now)} ms after the promise was found, ${now - speechStartedAt} ms after speech began")
+        val said = saidAt[id] ?: now
+        Log.i(TAG, "Vibration: ${now - (foundAt[id] ?: now)} ms after the promise was found, ${now - said} ms after its sentence began")
+        Perf.update { it.copy(speechToVibrationMs = now - said) }
     }
 
     fun scannerFailed() {
@@ -207,6 +308,7 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
                 DocState.CantRead
             }
             Log.i(TAG, "Read ${times.size} pages, ms per page: $times")
+            if (times.isNotEmpty()) Perf.update { it.copy(pageReadMs = times.toList()) }
         }
     }
 
@@ -219,6 +321,7 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
         heard.value = tracker.heard
         _captions.value = Captions()
         foundAt.clear()
+        saidAt.clear()
         vibrated.clear()
         _confirmations.value = emptyMap()
         ReceiptPdf.receiptsDir(getApplication()).deleteRecursively()
@@ -226,6 +329,8 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
 
     override fun onCleared() {
         speech.stop()
+        getApplication<Application>().unregisterComponentCallbacks(lowMemory)
+        gemma.shutdown()
         if (readerLazy.isInitialized()) reader.close()
     }
 

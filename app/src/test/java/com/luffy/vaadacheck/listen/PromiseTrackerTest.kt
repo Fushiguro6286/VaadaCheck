@@ -51,4 +51,14 @@ class PromiseTrackerTest {
         t.hear("returns are not guaranteed", final = true)
         assertTrue(t.heard.isEmpty())
     }
+
+    @Test
+    fun aiPromiseIsMarkedAndNotAddedTwice() {
+        val t = PromiseTracker()
+        val p = com.luffy.vaadacheck.core.Promise(com.luffy.vaadacheck.core.PromiseType.WITHDRAW_ANYTIME, "paisa kabhi bhi nikaal lo", null, null)
+        val id = t.addFromAi(p)
+        assertTrue(id != null && t.heard.single().byAi)
+        assertTrue(t.addFromAi(p) == null)
+        assertTrue(t.heard.size == 1)
+    }
 }
