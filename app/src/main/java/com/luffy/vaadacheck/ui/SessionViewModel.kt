@@ -194,11 +194,16 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
         if (final && _gemmaOn.value && PromiseFinder.find(text).isEmpty()) askGemma(text)
     }
 
+    /** Goes up on "Delete everything", so a Gemma answer that arrives after the wipe is dropped. */
+    private var session = 0
+
     private fun askGemma(sentence: String) = viewModelScope.launch {
         if (gemma.state.value !is GemmaState.Ready) return@launch
+        val askedIn = session
         val said = speechStartedAt
         val start = SystemClock.elapsedRealtime()
         val reply = gemma.ask(sentence)
+        if (askedIn != session) return@launch
         val ms = SystemClock.elapsedRealtime() - start
         val verdict = reply?.let { GemmaPromiseFinder.read(it, sentence) }
         Perf.update {
@@ -314,6 +319,7 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
 
     /** "Delete everything": forget the paper, its facts, every heard promise and the captions. */
     fun deleteEverything() {
+        session++
         job?.cancel()
         speech.stop()
         _doc.value = DocState.Empty
