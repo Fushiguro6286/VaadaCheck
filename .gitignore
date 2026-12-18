@@ -29,3 +29,6 @@ keystore.properties
 
 # Claude Code personal settings
 .claude/settings.local.json
+
+# Python cache
+__pycache__/

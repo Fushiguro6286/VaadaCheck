@@ -79,6 +79,11 @@ Update this after every step, so a new session can continue.
   - User made the release key (`vaadacheck-release.jks`, alias vaadacheck) and `keystore.properties` (both git-ignored, not opened by Claude). The build now trims the values: Notepad had left trailing spaces, which made the key file "not found". apksigner prints the user's certificate; release manifest re-checked: exported = MainActivity only, not debuggable, allowBackup false, cleartext off. Installed flags: no DEBUGGABLE, no ALLOW_BACKUP. App start 0.36-0.41 s.
   - **Checkpoint: full spec-16 demo 5 times in a row in airplane mode on the signed release APK, all 5 passed** (fresh app start each time, Gemma off): "This is NOT an FD" -> typed "Sir, this is just like an FD, 12% guaranteed" -> caption, CONTRADICTED, page 5, vibration (vibrator log) -> 4.5% a year -> "I don't confirm" checked -> share sheet with `vaada-receipt.pdf`. Also once by hand with screenshots. The sentence was typed, not spoken. Earlier tries failed only because of the test script (share sheet left open, swipes that flung too far, a text match on the instructions, once the app did not start: likely the screen had turned off, not confirmed); screen kept on for the final 5.
   - Gemma: adb can't copy into a release app's private folder, so the check ran with Gemma off (user decision). Debug app and Gemma file put back afterwards; Diagnostics says "Gemma file found (2.5 GB)".
+- **Step 8 (18 Dec):** README, PRIVACY, DEMO, CREDITS; fresh-clone build.
+  - `README.md` (what it does, build, first run, Gemma setup, measured numbers, layout, limits), `docs/PRIVACY.md` (spec 11 in simple English), `docs/DEMO.md` (prep checklist, 90-second table, backups if something goes wrong, what was and was not tested).
+  - ML Kit data disclosure page read (developers.google.com/ml-kit/android-data-disclosure): device info, package/version, latency, error codes, settings; HTTPS; no images or text listed; no opt-out given. In PRIVACY.md.
+  - Gemma 4 E2B licence is **Apache 2.0** (Hugging Face model cards), not the Gemma Terms of Use: CREDITS fixed. Gemma moved to "In use". `samples/__pycache__` taken out of git and ignored.
+  - Fresh clone (git clone into a temp folder): needs the SDK path (`ANDROID_HOME` or Android Studio's `local.properties`), as the README says. Then `assembleDebug`, `testDebugUnitTest` (115 tests, 115 pass) and `assembleRelease` (unsigned, no key in the clone) all pass.
 
 ## Phone
 vivo T4x 5G (V2437), Android 15 / API 35, Funtouch OS 15, Dimensity 7300 (MT6878), ~6 GB RAM, 1080x2408 @ 440 dpi, serial 10MF8XFZDD0007C.
@@ -88,7 +93,8 @@ Has Android System Intelligence (`com.google.android.as`) with an on-device spee
 ## Next
 - Step 3 checkpoint still open: user prints `samples/sample-life.pdf`, scans it, and checks the answer and page.
 - User: TalkBack pass by ear (step 7). Back up `vaadacheck-release.jks` and its password.
-- Step 8.
+- User: rehearse the demo with the sentence spoken out loud (`docs/DEMO.md`); videos and pitch deck.
+- Pushing to GitHub: only when the user asks (no remote yet).
 
 ## Open decisions
 - **Kotlin 2.4.0 for LiteRT-LM: approved and done in step 1.** Tested in a throwaway copy on 17 Dec: LiteRT-LM 0.18.0 fails to compile with Kotlin 2.2.10 ("metadata is 2.4.0, expected 2.2.0"). With Kotlin 2.4.0 (toml `kotlin = "2.4.0"` plus `classpath("org.jetbrains.kotlin:kotlin-gradle-plugin:2.4.0")` in the root `buildscript`) and AGP 9.3.3, `assembleDebug` passes. Only compiled, not run on a phone.

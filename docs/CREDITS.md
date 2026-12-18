@@ -19,11 +19,9 @@ Every library, font, model and AI tool used, with its licence. Update when somet
 | Gradle | 9.5.0 | Apache 2.0 |
 | JUnit | 4.13.2 | Eclipse Public License 1.0 |
 | AndroidX Test, Espresso | 1.1.5 / 3.5.1 | Apache 2.0 |
-
 | LiteRT-LM (`com.google.ai.edge.litertlm:litertlm-android`) | 0.18.0 | Apache 2.0 |
-
-## Planned (added to this table when they are actually used)
-- Gemma 4 E2B (`litert-community/gemma-4-E2B-it-litert-lm`): Gemma Terms of Use. The model file is not shipped in the app or the repository.
+| Gemma 4 E2B (`gemma-4-E2B-it.litertlm` from `litert-community/gemma-4-E2B-it-litert-lm`), optional, runs on the phone | E2B instruction-tuned | Apache 2.0 (model card of `google/gemma-4-E2B-it`). Not shipped in the app or the repository: each user downloads it. |
+| Python, used only on the computer to make the sample PDFs (`samples/make_samples.py`) | 3.13 | PSF License, not shipped |
 
 ## AI tools
 - Claude Code (Anthropic), used to write code, tests and documents. Every change is built and tested before it is called done.
