@@ -249,7 +249,7 @@ The app must work fully without Gemma. Gemma is an extra layer that catches prom
 
 - Model: `gemma-4-E2B-it.litertlm` from `litert-community/gemma-4-E2B-it-litert-lm` on Hugging Face, about 2.6 GB. Never put it in `assets`, the APK or git.
 - For development, copy it with `adb` into the app's `filesDir`. Run the commands when my phone is connected, creating the `files` folder first. I download the model file myself.
-- Add the two optional `uses-native-library` entries for `libvndksupport.so` and `libOpenCL.so`. Try the GPU first, then the CPU.
+- Add the two optional `uses-native-library` entries for `libvndksupport.so` and `libOpenCL.so`. Try the CPU first, then the GPU. (Changed on 18 Dec: on my vivo T4x the CPU loaded in 7 s against 38 s for the GPU, and wrote replies just as fast.)
 - One single-thread executor owns the engine. Never initialise it on the main thread. Close the conversation before the engine.
 - Use a new conversation for each check, temperature 0.1, and stop waiting after 8 seconds.
 - Run it only on finished sentences where the patterns found nothing.

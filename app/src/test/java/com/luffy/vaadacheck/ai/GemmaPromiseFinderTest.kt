@@ -49,4 +49,14 @@ class GemmaPromiseFinderTest {
         PromiseType.WITHDRAW_ANYTIME,
         (read("""{"type": "WITHDRAW_ANYTIME", "quote": "Paisa  KABHI bhi", "rate": null, "years": null}""") as Verdict.Found).promise.type,
     )
+
+    @Test
+    fun firstObjectStopsAtTheFirstWholeObject() {
+        val obj = """{"type": "NONE", "quote": "", "rate": null, "years": null}"""
+        assertEquals(obj, GemmaPromiseFinder.firstObject("```json\n$obj\n```\nThe sentence has no promise."))
+        assertEquals(null, GemmaPromiseFinder.firstObject("""```json\n{"type": "NONE", "quote": "a"""))
+        assertEquals(null, GemmaPromiseFinder.firstObject("no json yet"))
+        val brace = """{"type": "LIKE_FD", "quote": "a } b", "rate": null, "years": null}"""
+        assertEquals(brace, GemmaPromiseFinder.firstObject(brace + " more"))
+    }
 }

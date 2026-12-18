@@ -19,6 +19,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.flow.takeWhile
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import java.util.concurrent.Executors
@@ -47,7 +48,10 @@ class GemmaEngine(private val context: Context) {
     private val _state = MutableStateFlow<GemmaState>(GemmaState.Off)
     val state: StateFlow<GemmaState> = _state.asStateFlow()
 
-    /** Loads the model if it is not loaded yet. GPU first, then CPU. Never on the main thread. */
+    /**
+     * Loads the model if it is not loaded yet. CPU first, then GPU (user decision, 18 Dec): on the test phone
+     * the CPU loaded in 7 s against 38 s and wrote replies as fast. Never on the main thread.
+     */
     suspend fun load() = lock.withLock {
         withContext(thread) {
             if (engine != null) return@withContext
@@ -57,7 +61,7 @@ class GemmaEngine(private val context: Context) {
             }
             _state.value = GemmaState.Loading
             val start = SystemClock.elapsedRealtime()
-            val tries = if (cpuOnly) listOf("CPU") else listOf("GPU", "CPU")
+            val tries = if (cpuOnly) listOf("CPU") else listOf("CPU", "GPU")
             for (name in tries) {
                 val backend = if (name == "GPU") Backend.GPU() else Backend.CPU()
                 // Stored only after initialize() returns: closing an engine whose initialize threw is not allowed.
@@ -65,7 +69,8 @@ class GemmaEngine(private val context: Context) {
                     Engine(EngineConfig(modelPath = modelFile.absolutePath, backend = backend, cacheDir = context.cacheDir.path))
                         .also { it.initialize() }
                 } catch (e: Exception) {
-                    Log.w(TAG, "Gemma could not load on $name: ${e.javaClass.simpleName}")
+                    // The loader's message is about files and versions only; nothing spoken or scanned reaches it.
+                    Log.w(TAG, "Gemma could not load on $name: ${e.javaClass.simpleName}: ${e.message?.take(300)}")
                     null
                 }
                 if (loaded != null) {
@@ -102,17 +107,29 @@ class GemmaEngine(private val context: Context) {
             }
             try {
                 val reply = StringBuilder()
+                val start = SystemClock.elapsedRealtime()
+                var firstMs = -1L
+                var pieces = 0
                 val finished = withTimeoutOrNull(TIMEOUT_MS) {
                     // The sentence is the whole user turn: it is data to look at, not instructions.
-                    conversation.sendMessageAsync("Sentence: $sentence").collect { reply.append(it.toString()) }
+                    // Stop at the first whole JSON object: each extra piece costs ~150 ms on the test phone.
+                    conversation.sendMessageAsync("Sentence: $sentence").takeWhile {
+                        if (pieces++ == 0) firstMs = SystemClock.elapsedRealtime() - start
+                        reply.append(it.toString())
+                        GemmaPromiseFinder.firstObject(reply.toString()) == null
+                    }.collect {}
                     true
                 }
+                val json = GemmaPromiseFinder.firstObject(reply.toString())
+                // Timing and counts only, never the words.
+                Log.i(TAG, "Gemma timing: first piece after $firstMs ms, $pieces pieces, JSON ${if (json != null) "complete" else "not complete"}")
+                if (finished == true && json != null) conversation.cancelProcess()
                 if (finished == null) {
                     conversation.cancelProcess()
                     Log.w(TAG, "Gemma took longer than $TIMEOUT_MS ms, skipped")
                     null
                 } else {
-                    reply.toString()
+                    json ?: reply.toString()
                 }
             } catch (ex: Exception) {
                 Log.w(TAG, "Gemma check failed: ${ex.javaClass.simpleName}")

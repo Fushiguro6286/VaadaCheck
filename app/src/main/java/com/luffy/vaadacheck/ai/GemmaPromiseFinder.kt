@@ -33,6 +33,19 @@ object GemmaPromiseFinder {
         return Verdict.Found(Promise(promiseType, sentence, rate, years))
     }
 
+    /** The first complete flat JSON object in a reply, or null while it is still being written. */
+    fun firstObject(reply: String): String? {
+        val start = reply.indexOf('{')
+        if (start < 0) return null
+        var end = reply.indexOf('}', start)
+        while (end >= 0) {
+            val candidate = reply.substring(start, end + 1)
+            if (FlatJson.parse(candidate) != null) return candidate
+            end = reply.indexOf('}', end + 1)
+        }
+        return null
+    }
+
     private fun stripFence(s: String) = s.trim().removePrefix("```json").removePrefix("```").removeSuffix("```").trim()
 
     private fun squash(s: String) = s.trim().replace(Regex("\\s+"), " ")

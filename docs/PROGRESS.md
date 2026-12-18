@@ -57,6 +57,15 @@ Update this after every step, so a new session can continue.
   - Tested on the phone, airplane mode: Gemma off: demo works. Gemma on without the model file: Listen says "the Gemma file is not on this phone. Checking works without it", demo still gives 2 CONTRADICTED. Measured: open 1.6 s, slowest page 0.6 s (5 pages: 625, 305, 320, 297, 347 ms), promise to vibration 0.45 s. Diagnostics at 100% and 200%.
   - Fixed: speech-to-vibration used the start of the latest speech, so room noise after typing made it look shorter than "found to vibration". Now it uses the start of the sentence that held the promise.
   - Not tested yet: Gemma itself (no model file yet), GPU vs CPU on this phone, Gemma memory use, 10-minute listening run. Debug APK is now 132 MB (LiteRT-LM native code for every CPU type); arm64 only in step 7.
+- **Step 6, part 2 (18 Dec):** Gemma tested on the phone with the real model file, airplane mode. 115 tests, 115 pass (1 new: stop at the first whole JSON object).
+  - Laptop shutdown had filled the Gradle 9.5.0 download with zeros ("Failed to bootstrap Gradle"). Deleted `~/.gradle/wrapper/dists/gradle-9.5.0-bin`, Gradle downloaded it again, clean build passes. `git fsck` clean, no zeroed source files.
+  - Measured: **GPU** loads in 38 s, then 2 of 2 checks over 8 s (first piece after 2.3-3.6 s, ~0.18 s per piece, a reply needs ~35-40 pieces). **CPU** loads in 7.4 s; 11 checks (typed + room noise), 9 within 8 s, 2 skipped, 2 promises found, 0 replies thrown away, last check 5.5 s. Memory with Gemma loaded: 1415 MB (309 MB at start).
+  - **User decision: CPU first, then GPU; 8 s limit kept.** Spec section 10 updated.
+  - Reading the reply stops at the first whole JSON object (Gemma wraps it in ```json and sometimes adds text after it), then `cancelProcess()`. Log keeps timing and counts only.
+  - Demo sentence with Sample Life, airplane mode: Gemma on and Gemma off both give CONTRADICTED "returns are not guaranteed", vibration 0.5 s after the sentence. **Step 6 checkpoint passed (tested by me with typed text).**
+  - A promise only Gemma found ("government backed, nothing can go wrong" -> Guaranteed return) vibrated 7.5 s after the sentence: misses the 5 s target, expected for Gemma; the demo promises are caught by the fixed rules.
+  - On this phone the app's own log lines sometimes stop showing in logcat (vivo); read the Diagnostics screen instead.
+  - Not tested: Gemma with real speech, CPU thread counts (`Backend.CPU(numOfThreads)` exists, not tried), 10-minute run with Gemma on.
 
 ## Phone
 vivo T4x 5G (V2437), Android 15 / API 35, Funtouch OS 15, Dimensity 7300 (MT6878), ~6 GB RAM, 1080x2408 @ 440 dpi, serial 10MF8XFZDD0007C.
@@ -65,8 +74,7 @@ Has Android System Intelligence (`com.google.android.as`) with an on-device spee
 
 ## Next
 - Step 3 checkpoint still open: user prints `samples/sample-life.pdf`, scans it, and checks the answer and page.
-- Step 6 part 2: user downloads `gemma-4-E2B-it.litertlm` (2.6 GB); copy it with adb into the app's `files/`; test Gemma on/off in airplane mode (the step 6 checkpoint).
-- Then step 7: error states, TalkBack, rotation, icon, security, release APK.
+- Step 7: error states, TalkBack, rotation, icon, security, release APK.
 
 ## Open decisions
 - **Kotlin 2.4.0 for LiteRT-LM: approved and done in step 1.** Tested in a throwaway copy on 17 Dec: LiteRT-LM 0.18.0 fails to compile with Kotlin 2.2.10 ("metadata is 2.4.0, expected 2.2.0"). With Kotlin 2.4.0 (toml `kotlin = "2.4.0"` plus `classpath("org.jetbrains.kotlin:kotlin-gradle-plugin:2.4.0")` in the root `buildscript`) and AGP 9.3.3, `assembleDebug` passes. Only compiled, not run on a phone.
