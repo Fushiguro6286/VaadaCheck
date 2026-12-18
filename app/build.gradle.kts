@@ -28,10 +28,10 @@ android {
         val keys = Properties().apply { keystoreFile.inputStream().use { load(it) } }
         signingConfigs {
             create("release") {
-                storeFile = rootProject.file(keys.getProperty("storeFile"))
-                storePassword = keys.getProperty("storePassword")
-                keyAlias = keys.getProperty("keyAlias")
-                keyPassword = keys.getProperty("keyPassword")
+                storeFile = rootProject.file(keys.getProperty("storeFile").trim())
+                storePassword = keys.getProperty("storePassword").trim()
+                keyAlias = keys.getProperty("keyAlias").trim()
+                keyPassword = keys.getProperty("keyPassword").trim()
             }
         }
     }

@@ -75,6 +75,10 @@ Update this after every step, so a new session can continue.
   - Rotation: `configChanges` for orientation/size (Compose docs: Compose-only apps can do this), so turning the phone does not restart the mic, reload Gemma or stop Read aloud. Tested: rotating during Listen keeps captions, cards and "On this phone". `BottomPanel` puts its buttons in one row, equal height, when the screen is wider than tall; Home now uses `BottomPanel`. Every screen checked sideways at 100% and Home/Paper/Consent/Listen at 200%: nothing cut off. Tightest: Paper sideways at 200% (panel ~45% of the height, rest scrolls).
   - Accessibility: script check of the UI tree on every screen (each tappable has a label and is at least 48 dp): 0 problems. Stamp reads "Contradicted", paper strip "Written on page 1: ...", new cards are a polite live region. A live TalkBack run was not possible: TalkBack opened its first-run tutorial; turned it off again. **User to do a TalkBack pass by ear.**
   - Error states: Questions showed "Read aloud" before the voice was ready (a tap was lost): now "Getting Read aloud ready." until it is. Others already there (Paper, Listen, Real return, Receipt, Gemma lines).
+- **Step 7, part 2 (18 Dec):** signed release APK and the checkpoint.
+  - User made the release key (`vaadacheck-release.jks`, alias vaadacheck) and `keystore.properties` (both git-ignored, not opened by Claude). The build now trims the values: Notepad had left trailing spaces, which made the key file "not found". apksigner prints the user's certificate; release manifest re-checked: exported = MainActivity only, not debuggable, allowBackup false, cleartext off. Installed flags: no DEBUGGABLE, no ALLOW_BACKUP. App start 0.36-0.41 s.
+  - **Checkpoint: full spec-16 demo 5 times in a row in airplane mode on the signed release APK, all 5 passed** (fresh app start each time, Gemma off): "This is NOT an FD" -> typed "Sir, this is just like an FD, 12% guaranteed" -> caption, CONTRADICTED, page 5, vibration (vibrator log) -> 4.5% a year -> "I don't confirm" checked -> share sheet with `vaada-receipt.pdf`. Also once by hand with screenshots. The sentence was typed, not spoken. Earlier tries failed only because of the test script (share sheet left open, swipes that flung too far, a text match on the instructions, once the app did not start: likely the screen had turned off, not confirmed); screen kept on for the final 5.
+  - Gemma: adb can't copy into a release app's private folder, so the check ran with Gemma off (user decision). Debug app and Gemma file put back afterwards; Diagnostics says "Gemma file found (2.5 GB)".
 
 ## Phone
 vivo T4x 5G (V2437), Android 15 / API 35, Funtouch OS 15, Dimensity 7300 (MT6878), ~6 GB RAM, 1080x2408 @ 440 dpi, serial 10MF8XFZDD0007C.
@@ -83,7 +87,8 @@ Has Android System Intelligence (`com.google.android.as`) with an on-device spee
 
 ## Next
 - Step 3 checkpoint still open: user prints `samples/sample-life.pdf`, scans it, and checks the answer and page.
-- Step 7: error states, TalkBack, rotation, icon, security, release APK.
+- User: TalkBack pass by ear (step 7). Back up `vaadacheck-release.jks` and its password.
+- Step 8.
 
 ## Open decisions
 - **Kotlin 2.4.0 for LiteRT-LM: approved and done in step 1.** Tested in a throwaway copy on 17 Dec: LiteRT-LM 0.18.0 fails to compile with Kotlin 2.2.10 ("metadata is 2.4.0, expected 2.2.0"). With Kotlin 2.4.0 (toml `kotlin = "2.4.0"` plus `classpath("org.jetbrains.kotlin:kotlin-gradle-plugin:2.4.0")` in the root `buildscript`) and AGP 9.3.3, `assembleDebug` passes. Only compiled, not run on a phone.
@@ -92,6 +97,5 @@ Has Android System Intelligence (`com.google.android.as`) with an on-device spee
 - Patterns are tuned on the spec's lines. Real speech will bring other wordings: test with real people in step 4 and add lines to the tests.
 - User still has to check the RBI rule card wording against the RBI document before submitting.
 - Not yet tested: scanning a real printed page with the camera (user does this at the checkpoint), a real bank paper, a gallery photo (only files in our own storage are deleted, gallery photos are left alone).
-- Debug APK is 79 MB (text models for every CPU type). Limit to arm64-v8a for the release build in step 7.
 - The scanner needs one download by Play services while online. On this phone it is already there (it opened in airplane mode).
 - Context7 plugin shows only sign-in tools, so it needs sign-in before use.
