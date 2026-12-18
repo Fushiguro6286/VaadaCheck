@@ -55,9 +55,14 @@ object DocumentAnalyzer {
             "free withdrawal|बिना (किसी )?जुर्मान|कोई जुर्माना नहीं|कभी भी निकाल",
     )
     private val lockRe = Regex(
-        "lock[- ]?in|surrender|penalty|discontinu|withdrawal (is )?not allowed|cannot withdraw|can not withdraw|" +
+        "lock[- ]?in|surrender|discontinu|withdrawal (is )?not allowed|cannot withdraw|can not withdraw|" +
             "not permitted|लॉक[- ]?इन|सरेंडर|जुर्मान|दंड",
     )
+    // "Penalty" alone also appears in tax and late-payment clauses: count it only with a rate or an early-exit word.
+    private val exitPenaltyRe = Regex("(?<![a-z])penalty(?![a-z])")
+    // "The deposit certificate must be surrendered" means handing in the paper, not a lock-in (real FD terms, 19 Dec).
+    private val paperHandedInRe = Regex("surrender\\w*.{0,40}(certificate|receipt|advice|passbook)|(certificate|receipt|advice|passbook).{0,40}surrender")
+    private val exitWordsRe = Regex("\\d\\s*%|premature|withdraw|closure|clos(e|ing) (the )?(deposit|account)|encash|break")
     private val lifeRe = Regex(
         "life cover|sum assured|death benefit|life insurance cover|risk cover|जीवन बीमा|बीमित राशि|मृत्यु लाभ|लाइफ कवर",
     )
@@ -75,11 +80,14 @@ object DocumentAnalyzer {
             insuranceRegex.forEach { (w, r) -> if (r.containsMatchIn(l.n)) insHits.getOrPut(w) { mutableListOf() } += l }
             if (!deniesFd) fdRegex.forEach { (w, r) -> if (r.containsMatchIn(l.n)) fdHits.getOrPut(w) { mutableListOf() } += l }
         }
-        val ins = insHits.size
-        val fd = fdHits.size
+        // At least two different words for a side, and twice as many lines as the other side. Counting lines,
+        // not only words, matters for long real papers: a bank's FD terms say "policy" (the bank's own) a few
+        // times but "term deposit" on 150 lines (seen on a real 17-page FD terms paper).
+        val insLines = insHits.values.flatten().toSet().size
+        val fdLines = fdHits.values.flatten().toSet().size
         val type = when {
-            ins >= 2 && ins >= 2 * fd -> DocType.INSURANCE
-            fd >= 2 && fd >= 2 * ins -> DocType.FD
+            insHits.size >= 2 && insLines >= 2 * fdLines -> DocType.INSURANCE
+            fdHits.size >= 2 && fdLines >= 2 * insLines -> DocType.FD
             else -> DocType.UNSURE
         }
         val evidence = when (type) {
@@ -95,14 +103,19 @@ object DocumentAnalyzer {
             typeEvidence = evidence,
             paymentYears = agree(each { i, _ -> valueAfter(ls, i, payTermKw, ::firstYears) }),
             policyYears = agree(each { i, _ -> valueAfter(ls, i, policyTermKw, ::firstYears) }),
-            yearlyPayment = agree(each { i, _ -> valueAfter(ls, i, yearlyKw) { TextNormalizer.amounts(it).firstOrNull() } }),
-            maturityAmount = agree(each { i, _ -> valueAfter(ls, i, maturityKw) { TextNormalizer.amounts(it).firstOrNull() } }),
+            yearlyPayment = agree(each { i, _ -> valueAfter(ls, i, yearlyKw, ::money) }),
+            // "Sum Assured at Maturity for an Annual Premium of ₹50,000": that amount is the premium, not the maturity.
+            maturityAmount = agree(each { i, l -> if (yearlyKw.containsMatchIn(l.n)) null else valueAfter(ls, i, maturityKw, ::money) }),
             guaranteedRate = agree(each { _, l ->
                 if (!rateKw.containsMatchIn(l.n) || rateExclude.containsMatchIn(l.n) || notGuaranteedRe.containsMatchIn(l.n)) null
                 else rate.find(l.n)?.groupValues?.get(1)?.toDouble()?.takeIf { it in 0.01..50.0 }?.let { it to l.src }
             }),
             notGuaranteed = ls.firstOrNull { notGuaranteedRe.containsMatchIn(it.n) }?.src,
-            lockIn = ls.firstOrNull { lockRe.containsMatchIn(it.n) && !freeRe.containsMatchIn(it.n) }?.src,
+            lockIn = ls.firstOrNull {
+                ((lockRe.containsMatchIn(it.n) && !paperHandedInRe.containsMatchIn(it.n)) ||
+                    (exitPenaltyRe.containsMatchIn(it.n) && exitWordsRe.containsMatchIn(it.n))) &&
+                    !freeRe.containsMatchIn(it.n)
+            }?.src,
             freeWithdrawal = ls.firstOrNull { freeRe.containsMatchIn(it.n) }?.src,
             lifeCover = ls.firstOrNull { lifeRe.containsMatchIn(it.n) }?.src,
         )
@@ -120,7 +133,17 @@ object DocumentAnalyzer {
             .map { it.src }
     }
 
-    private fun firstYears(s: String): Int? = years.find(s)?.groupValues?.get(1)?.toIntOrNull()?.takeIf { it in 1..100 }
+    /** A limit ("at least five years", "up to 10 years") is a rule for all policies, not this policy's term. */
+    private val limitRe = Regex("at least|minimum|(?<![a-z])min\\.|maximum|(?<![a-z])max\\.|up ?to|not (exceed|more than|less than)")
+
+    private fun firstYears(s: String): Int? {
+        val m = years.find(s) ?: return null
+        if (limitRe.containsMatchIn(s.substring(0, m.range.first))) return null
+        return m.groupValues[1].toIntOrNull()?.takeIf { it in 1..100 }
+    }
+
+    /** OCR can turn "23,78,430" into "23.78,430" = ₹23. No premium or maturity is under ₹1,000. */
+    private fun money(s: String): Long? = TextNormalizer.amounts(s).firstOrNull()?.takeIf { it >= 1_000 }
 
     /**
      * The value written after [keyword] on line [i]. When the line is only a short label (OCR often splits
@@ -131,7 +154,9 @@ object DocumentAnalyzer {
         val m = keyword.find(l.n) ?: return null
         read(l.n.substring(m.range.last + 1))?.let { return it to l.src }
         val next = ls.getOrNull(i + 1) ?: return null
-        val labelOnly = l.n.none { it.isDigit() } && l.n.split(' ').size <= 6
+        // A table header with both terms ("PPT Policy Term") has its numbers in columns we can't match up.
+        val twoTerms = payTermKw.containsMatchIn(l.n) && policyTermKw.containsMatchIn(l.n)
+        val labelOnly = l.n.none { it.isDigit() } && l.n.split(' ').size <= 6 && !twoTerms
         if (labelOnly && next.src.page == l.src.page) read(next.n)?.let { return it to l.src }
         return null
     }

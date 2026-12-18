@@ -61,28 +61,36 @@ suspend fun <T> forEachPdfPage(
     val file = File(context.cacheDir, "sample-reading.pdf")
     return try {
         withContext(Dispatchers.IO) { context.assets.open(assetPath).use { input -> file.outputStream().use { input.copyTo(it) } } }
-        ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY).use { fd ->
-            PdfRenderer(fd).use { pdf ->
-                (0 until pdf.pageCount).map { i ->
-                    val bitmap = withContext(Dispatchers.Default) {
-                        pdf.openPage(i).use { page ->
-                            val width = 1240 // A4 at 150 dpi: letters are well above ML Kit's 16 px minimum
-                            val height = width * page.height / page.width
-                            Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).also {
-                                it.eraseColor(Color.WHITE)
-                                page.render(it, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
-                            }
-                        }
-                    }
-                    try {
-                        onPage(i, pdf.pageCount, bitmap)
-                    } finally {
-                        bitmap.recycle()
-                    }
-                }
-            }
-        }
+        forEachPdfPage(file, onPage = onPage)
     } finally {
         file.delete()
     }
 }
+
+/** Same as above for a PDF file; also used by the real-paper test on the phone. */
+suspend fun <T> forEachPdfPage(
+    file: File,
+    maxPages: Int = Int.MAX_VALUE,
+    onPage: suspend (index: Int, count: Int, page: Bitmap) -> T,
+): List<T> =
+    ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY).use { fd ->
+        PdfRenderer(fd).use { pdf ->
+            (0 until minOf(pdf.pageCount, maxPages)).map { i ->
+                val bitmap = withContext(Dispatchers.Default) {
+                    pdf.openPage(i).use { page ->
+                        val width = 1240 // A4 at 150 dpi: letters are well above ML Kit's 16 px minimum
+                        val height = width * page.height / page.width
+                        Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).also {
+                            it.eraseColor(Color.WHITE)
+                            page.render(it, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                        }
+                    }
+                }
+                try {
+                    onPage(i, pdf.pageCount, bitmap)
+                } finally {
+                    bitmap.recycle()
+                }
+            }
+        }
+    }
