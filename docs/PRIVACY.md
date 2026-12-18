@@ -68,7 +68,7 @@ Google says this is sent over HTTPS, used for diagnostics and usage analytics, a
 
 - **No backups:** Android's cloud backup is off, and all app data is excluded from copying to a new phone.
 - **No plain HTTP:** unencrypted network traffic is blocked.
-- **Closed doors:** only the app's main screen can be opened by other apps. The file sharer is closed to other apps, can share only the receipts folder, and gives read access only for the moment of sharing.
+- **Closed doors:** only the app's main screen can be opened by other apps. The Quick Settings tile must also be open to the system, but Android lets only its own system UI use it (`BIND_QUICK_SETTINGS_TILE`), and all it does is open the main screen. The file sharer is closed to other apps, can share only the receipts folder, and gives read access only for the moment of sharing.
 - **Logs:** the app never writes spoken words, document text or amounts to the phone's log. It logs only times, counts and error names.
 - **No secrets in the app:** there are no cloud keys in the app. Signing keys stay on the developer's computer and are never in git.
 

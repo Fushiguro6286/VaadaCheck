@@ -45,6 +45,7 @@ Gradle runs on JDK 25 (`gradle/gradle-daemon-jvm.properties`). If that JDK is mi
 
 - **Hindi speech:** the first time you open Listen, the app checks for Android's on-device Hindi speech pack. If it is missing, it shows a download button (about 61 MB, needs internet once).
 - **Scanner:** the document scanner comes from Google Play services and is downloaded once while online. "Try a sample" does not need it.
+- **Quick open:** swipe down twice from the top, tap the pencil (edit) button, and drag the **VaadaCheck** tile into Quick Settings. Tapping it opens the app. On a locked phone it asks you to unlock first.
 - **Try a sample:** two invented papers are built in ("Sample Life", "Sample Bank"). They go through the same text reading and rules as a camera scan. Printable copies are in `samples/`.
 
 ## Optional: Gemma (extra AI check)
