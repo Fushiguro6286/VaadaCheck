@@ -89,6 +89,8 @@ fun QuestionsScreen(facts: DocumentFacts?) {
         when {
             speaking -> MainButton("Stop reading") { tts.value?.stop() }
             ready == false -> Text("Read aloud is not available on this phone.", style = MaterialTheme.typography.bodyLarge)
+            // No button until the voice is ready, so a tap is never lost.
+            ready == null -> Text("Getting Read aloud ready.", style = MaterialTheme.typography.bodyLarge)
             else -> MainButton("Read aloud") {
                 // The question, then the answer in words. The quoted paper lines are on screen.
                 val text = qa.mapIndexed { i, (q, a) ->

@@ -67,6 +67,15 @@ Update this after every step, so a new session can continue.
   - On this phone the app's own log lines sometimes stop showing in logcat (vivo); read the Diagnostics screen instead.
   - Not tested: Gemma with real speech, CPU thread counts (`Backend.CPU(numOfThreads)` exists, not tried), 10-minute run with Gemma on.
 
+- **Step 7, part 1 (18 Dec):** security, release build, icon, rotation, TalkBack check, error states. 115 tests, 115 pass.
+  - Security: `allowBackup="false"`; data extraction rules exclude root, device_root and external from cloud backup AND device transfer (Auto Backup doc: some makers still transfer with allowBackup off); `usesCleartextTraffic="false"`; old Android-11 backup file removed (min SDK 31). Release manifest checked with aapt2: not debuggable; exported = MainActivity only (ProfileInstallReceiver removed with `tools:node="remove"`; the startup initializer still installs the profile). Permissions: RECORD_AUDIO, VIBRATE, plus INTERNET and ACCESS_NETWORK_STATE from ML Kit/Play services. Logs checked: times, counts and error class names only.
+  - **For PRIVACY.md (step 8):** ML Kit brings Google's datatransport library (`CctBackendFactory`), which can send ML Kit usage statistics to Google when online. We did not add it.
+  - Release build: arm64-v8a only, 67 MB (debug 132 MB). R8 stays off (risk to ML Kit/LiteRT-LM native code). Signed from `keystore.properties` when the file exists, else unsigned, so a fresh clone builds.
+  - Icon: adaptive vector, white tilted double-border stamp with a tick on stamp-pad blue, also the themed icon. Template webp icons deleted. Checked on the phone in App info.
+  - Rotation: `configChanges` for orientation/size (Compose docs: Compose-only apps can do this), so turning the phone does not restart the mic, reload Gemma or stop Read aloud. Tested: rotating during Listen keeps captions, cards and "On this phone". `BottomPanel` puts its buttons in one row, equal height, when the screen is wider than tall; Home now uses `BottomPanel`. Every screen checked sideways at 100% and Home/Paper/Consent/Listen at 200%: nothing cut off. Tightest: Paper sideways at 200% (panel ~45% of the height, rest scrolls).
+  - Accessibility: script check of the UI tree on every screen (each tappable has a label and is at least 48 dp): 0 problems. Stamp reads "Contradicted", paper strip "Written on page 1: ...", new cards are a polite live region. A live TalkBack run was not possible: TalkBack opened its first-run tutorial; turned it off again. **User to do a TalkBack pass by ear.**
+  - Error states: Questions showed "Read aloud" before the voice was ready (a tap was lost): now "Getting Read aloud ready." until it is. Others already there (Paper, Listen, Real return, Receipt, Gemma lines).
+
 ## Phone
 vivo T4x 5G (V2437), Android 15 / API 35, Funtouch OS 15, Dimensity 7300 (MT6878), ~6 GB RAM, 1080x2408 @ 440 dpi, serial 10MF8XFZDD0007C.
 Has Android System Intelligence (`com.google.android.as`) with an on-device speech service. Hindi on-device pack installed on 17 Dec (installed=[en-US, hi-IN]).
