@@ -81,6 +81,7 @@ fun ListenScreen(session: SessionViewModel, onScan: () -> Unit, onRealReturn: ()
     val captions by session.captions.collectAsStateWithLifecycle()
     val promises by session.promises.collectAsStateWithLifecycle()
     val doc by session.doc.collectAsStateWithLifecycle()
+    val speaking by session.speaking.collectAsStateWithLifecycle()
     var typing by rememberSaveable { mutableStateOf(false) }
 
     fun micAllowed() = context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
@@ -134,7 +135,12 @@ fun ListenScreen(session: SessionViewModel, onScan: () -> Unit, onRealReturn: ()
             }
 
             CaptionArea(captions, if (noMic) null else hear)
-            val problem = if (noMic) PROBLEM_NO_MIC else problemText(hear)
+            val problem = when {
+                noMic -> PROBLEM_NO_MIC
+                // The microphone is paused meanwhile, so the app never captions its own voice.
+                speaking -> "Reading aloud what the paper says. Listening again after that."
+                else -> problemText(hear)
+            }
             if (problem != null) {
                 Spacer(Modifier.height(20.dp))
                 Text(
@@ -194,6 +200,10 @@ fun ListenScreen(session: SessionViewModel, onScan: () -> Unit, onRealReturn: ()
                                 Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)),
                             )
                         }
+                        SecondButton("Type what they said", typeInstead)
+                    }
+                    speaking -> {
+                        MainButton("Stop reading aloud") { session.stopReading() }
                         SecondButton("Type what they said", typeInstead)
                     }
                     hear is HearState.Listening || hear == HearState.Starting -> {

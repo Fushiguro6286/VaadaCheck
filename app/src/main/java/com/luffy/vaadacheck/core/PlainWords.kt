@@ -35,3 +35,9 @@ fun Double.plain(): String = if (this % 1.0 == 0.0) toLong().toString() else toS
 
 /** One decimal place, as spec section 6 asks: "4.5% a year". */
 fun formatYearlyRate(rate: Double): String = String.format(Locale.US, "%.1f%% a year", rate)
+
+/** Read aloud when a promise is Contradicted (spec section 19): what was said, then the paper's own line and page. */
+fun CheckResult.spokenReply(): String {
+    val said = "They said: ${promise.plainTitle()}."
+    return evidence?.let { "$said The paper says, on page ${it.page}: ${it.text.trim().trimEnd('.')}." } ?: "$said $explanation"
+}

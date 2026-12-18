@@ -27,6 +27,8 @@ import com.luffy.vaadacheck.core.PromiseChecker
 import com.luffy.vaadacheck.listen.HearState
 import com.luffy.vaadacheck.listen.PromiseTracker
 import com.luffy.vaadacheck.listen.SpeechListener
+import com.luffy.vaadacheck.listen.Speaker
+import com.luffy.vaadacheck.core.spokenReply
 import com.luffy.vaadacheck.receipt.ReceiptContent
 import com.luffy.vaadacheck.receipt.ReceiptItem
 import com.luffy.vaadacheck.receipt.ReceiptPdf
@@ -98,6 +100,17 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
     private val speech = SpeechListener(app, ::onHeard) { speechStartedAt = SystemClock.elapsedRealtime() }
     val hearState: StateFlow<HearState> = speech.state
 
+    /** Reads each contradiction aloud; the microphone pauses meanwhile so it never hears the app. */
+    private val speaker = Speaker(app) {
+        speech.hold(it)
+        _speaking.value = it
+    }
+    private val _speaking = MutableStateFlow(false)
+    val speaking: StateFlow<Boolean> = _speaking.asStateFlow()
+
+    /** Stops the voice; the microphone listens again at once. */
+    fun stopReading() = speaker.stop()
+
     private var speechStartedAt = 0L
     private val foundAt = mutableMapOf<Long, Long>()
     // When the sentence holding each promise began: later speech must not move it.
@@ -166,7 +179,10 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun startListening() = speech.start()
-    fun stopListening() = speech.stop()
+    fun stopListening() {
+        speaker.stop()
+        speech.stop()
+    }
     fun useOnlineSpeech() = speech.useOnline()
     @RequiresApi(33)
     fun downloadHindi() = speech.downloadHindi()
@@ -259,6 +275,7 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
         val said = saidAt[id] ?: now
         Log.i(TAG, "Vibration: ${now - (foundAt[id] ?: now)} ms after the promise was found, ${now - said} ms after its sentence began")
         Perf.update { it.copy(speechToVibrationMs = now - said) }
+        promises.value.firstOrNull { it.id == id }?.let { speaker.say(it.result.spokenReply()) }
     }
 
     fun scannerFailed() {
@@ -321,6 +338,7 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
     fun deleteEverything() {
         session++
         job?.cancel()
+        speaker.stop()
         speech.stop()
         _doc.value = DocState.Empty
         tracker.clear()
@@ -334,6 +352,7 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     override fun onCleared() {
+        speaker.shutdown()
         speech.stop()
         getApplication<Application>().unregisterComponentCallbacks(lowMemory)
         gemma.shutdown()

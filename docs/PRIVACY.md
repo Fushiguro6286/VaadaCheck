@@ -23,6 +23,7 @@ We ask people to trust us with their money papers and their conversations. So pr
 - If a phone has no on-device speech, the app asks you separately before it uses Google's online recognizer. Then the badge says **Online**. It never switches to online on its own.
 - No audio is ever saved. The microphone stops when you leave Listen, tap Stop, or the app goes to the background.
 - If a promise was heard wrongly, you can remove it.
+- When a promise is Contradicted, the app reads the paper's line aloud with Android's text-to-speech. While it speaks, the microphone pauses, so the app never writes down its own voice.
 
 ## Gemma (optional)
 

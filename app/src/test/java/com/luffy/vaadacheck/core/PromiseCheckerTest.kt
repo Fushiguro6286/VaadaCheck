@@ -148,4 +148,14 @@ class PromiseCheckerTest {
         )!!
         assertEquals("4.5", "%.1f".format(java.util.Locale.ROOT, rate))
     }
+
+    @Test
+    fun spokenReply_saysThePromiseThenThePapersLineAndPage() {
+        val result = check(p(GUARANTEED_RETURN, rate = 12.0), life)
+        assertEquals(CONTRADICTED, result.status)
+        assertEquals(
+            "They said: 12% return, guaranteed. The paper says, on page 5: Returns are not guaranteed. The maturity amount depends on the bonus declared by the company.",
+            result.spokenReply(),
+        )
+    }
 }

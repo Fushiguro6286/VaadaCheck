@@ -51,6 +51,7 @@ class SpeechListener(
     private var recognizer: SpeechRecognizer? = null
     private var mode = SpeechMode.ON_DEVICE
     private var wanted = false
+    private var held = false
     private var failsInRow = 0
 
     fun start() {
@@ -120,10 +121,26 @@ class SpeechListener(
     /** Stops the microphone at once. */
     fun stop() {
         wanted = false
+        held = false
         main.removeCallbacksAndMessages(null)
         recognizer?.destroy()
         recognizer = null
         _state.value = HearState.Off
+    }
+
+    /**
+     * Pauses the microphone while the app itself speaks, so it never captions its own voice.
+     * The state stays Listening: the badge does not change. Call on the main thread.
+     */
+    fun hold(on: Boolean) {
+        if (held == on) return
+        held = on
+        if (on) {
+            main.removeCallbacksAndMessages(null)
+            recognizer?.cancel()
+        } else if (wanted && _state.value is HearState.Listening) {
+            again(150)
+        }
     }
 
     private fun List<String>.hasHindi() = any { it.equals(HINDI, ignoreCase = true) }
@@ -162,7 +179,7 @@ class SpeechListener(
     }
 
     private fun open(m: SpeechMode) {
-        if (!wanted) return
+        if (!wanted || held) return
         val r = recognizerFor(m) ?: return
         _state.value = HearState.Listening(m)
         r.startListening(intent(m))
@@ -186,18 +203,18 @@ class SpeechListener(
         override fun onEvent(eventType: Int, params: Bundle?) {}
 
         override fun onPartialResults(partialResults: Bundle?) {
-            partialResults.bestText()?.let { if (wanted) onText(it, false) }
+            partialResults.bestText()?.let { if (wanted && !held) onText(it, false) }
         }
 
         override fun onResults(results: Bundle?) {
-            if (!wanted) return
+            if (!wanted || held) return
             failsInRow = 0
             results.bestText()?.let { onText(it, true) }
             again()
         }
 
         override fun onError(error: Int) {
-            if (!wanted) return
+            if (!wanted || held) return
             Log.i(TAG, "Speech error code $error in mode $mode")
             when (error) {
                 // Silence or nothing understood: normal in a conversation.
