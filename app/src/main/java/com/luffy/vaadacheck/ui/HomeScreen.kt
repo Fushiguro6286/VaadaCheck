@@ -1,6 +1,5 @@
 package com.luffy.vaadacheck.ui
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -19,26 +18,19 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.luffy.vaadacheck.ui.components.Stamp
-import com.luffy.vaadacheck.ui.theme.FormBlue
 import com.luffy.vaadacheck.ui.theme.LocalAnekFonts
 import com.luffy.vaadacheck.ui.theme.Paper
 import com.luffy.vaadacheck.ui.theme.RuleLine
@@ -101,27 +93,9 @@ fun HomeScreen(onScan: () -> Unit, onListen: () -> Unit, onSample: () -> Unit, o
         }
 
         // Bottom: the form panel with the one main action, where a thumb reaches.
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .background(FormBlue)
-                .drawBehind { drawLine(RuleLine, Offset.Zero, Offset(size.width, 0f), 1.dp.toPx()) }
-                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
-                .padding(start = 24.dp, end = 24.dp, top = 20.dp, bottom = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Button(
-                onClick = onScan,
-                modifier = Modifier.fillMaxWidth().heightIn(min = 72.dp),
-                shape = FormShape,
-            ) { Text("Scan the paper", style = MaterialTheme.typography.labelLarge, color = Paper, textAlign = TextAlign.Center) }
-            OutlinedButton(
-                onClick = onListen,
-                modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp),
-                shape = FormShape,
-                border = BorderStroke(2.dp, StampBlue),
-                colors = ButtonDefaults.outlinedButtonColors(containerColor = Paper, contentColor = StampBlue),
-            ) { Text("Listen to the promise", style = MaterialTheme.typography.labelLarge, color = StampBlue, textAlign = TextAlign.Center) }
+        BottomPanel {
+            MainButton("Scan the paper", onScan)
+            SecondButton("Listen to the promise", onListen)
             TextButton(
                 onClick = onSample,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),

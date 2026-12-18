@@ -31,6 +31,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -39,6 +41,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import com.luffy.vaadacheck.core.DocLine
 import com.luffy.vaadacheck.core.DocType
@@ -224,17 +227,30 @@ private fun Problem(title: String, help: String) {
     Text(help, style = MaterialTheme.typography.bodyLarge)
 }
 
+/** The form panel at the bottom with the screen's actions, where a thumb reaches. */
 @Composable
 fun BottomPanel(content: @Composable () -> Unit) {
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .background(FormBlue)
-            .drawBehind { drawLine(RuleLine, Offset.Zero, Offset(size.width, 0f), 1.dp.toPx()) }
-            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
-            .padding(start = 24.dp, end = 24.dp, top = 20.dp, bottom = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) { content() }
+    val panel = Modifier
+        .fillMaxWidth()
+        .background(FormBlue)
+        .drawBehind { drawLine(RuleLine, Offset.Zero, Offset(size.width, 0f), 1.dp.toPx()) }
+        .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
+        .padding(start = 24.dp, end = 24.dp, top = 20.dp, bottom = 12.dp)
+    val sideways = LocalConfiguration.current.run { screenWidthDp > screenHeightDp }
+    if (!sideways) {
+        Column(panel, verticalArrangement = Arrangement.spacedBy(12.dp)) { content() }
+        return
+    }
+    // Sideways the screen is short: stacked buttons would cover half of it, so they sit in one row, same height.
+    Layout(content, panel) { buttons, constraints ->
+        val gap = 12.dp.roundToPx()
+        val width = (constraints.maxWidth - gap * (buttons.size - 1)) / buttons.size.coerceAtLeast(1)
+        val height = buttons.maxOfOrNull { it.maxIntrinsicHeight(width) } ?: 0
+        val placed = buttons.map { it.measure(Constraints.fixed(width, height)) }
+        layout(constraints.maxWidth, height) {
+            placed.forEachIndexed { i, p -> p.place(i * (width + gap), 0) }
+        }
+    }
 }
 
 @Composable
