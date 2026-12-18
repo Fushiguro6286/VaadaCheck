@@ -346,7 +346,7 @@ Every choice should make these 90 seconds more reliable and easier to understand
 
 ## 17. Don't build
 
-Login, accounts, a server, a database, a bank dashboard, loan form checks, more languages, dark theme, or a cancellation letter. These stay in the pitch as "next".
+Login, accounts, a server, a database, a bank dashboard, loan form checks, dark theme, or a cancellation letter. ("More languages" was removed from this list on 19 Dec: see section 19.) These stay in the pitch as "next".
 
 ## 18. Official documentation
 
@@ -354,3 +354,16 @@ Login, accounts, a server, a database, a bank dashboard, loan form checks, more 
 - Text recognition: https://developers.google.com/ml-kit/vision/text-recognition/v2/android
 - Document scanner: https://developers.google.com/ml-kit/vision/doc-scanner/android
 - SpeechRecognizer: https://developer.android.com/reference/android/speech/SpeechRecognizer
+
+## 19. Additions after step 8 (decided 19 Dec)
+
+Built in this order, each tested on my phone with the demo check (section 16) before the next one. The demo must keep working.
+
+1. **Spoken reply:** when a promise is Contradicted, the app reads aloud what the paper says and the page, with Android text-to-speech.
+2. **Quick Settings tile:** swipe down, tap VaadaCheck, the app opens. (Opening from the keyboard-hide arrow is not possible for an app.)
+3. **Real-paper tests:** public sample FD forms and insurance documents that banks and insurers publish, tested on this computer only. They stay out of git, like real documents (section 11).
+4. **Ask questions:** two talk buttons on Listen, "Salesperson speaking" and "I'm asking". (Telling the two voices apart automatically is not reliable on a phone.) The customer's question is answered with the matching line and page from the paper, read aloud. Fixed rules still decide every stamp; when no line matches, say "Not found on the paper".
+5. **Design polish:** more attractive screens, keeping section 8 (stamp idea, tokens, sizes, "Avoid" list).
+6. **Five languages:** Hindi, English, Bengali, Kannada, Marathi for screens and speech, for both the customer and the salesperson. Papers: English, Hindi and Marathi only, because ML Kit text recognition cannot read Bengali or Kannada script. Translations must be checked by a native speaker.
+
+Not possible, explained to me: training ML Kit, fine-tuning Gemma before the deadline, and voice-based speaker recognition.
