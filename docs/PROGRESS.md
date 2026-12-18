@@ -94,7 +94,7 @@ Has Android System Intelligence (`com.google.android.as`) with an on-device spee
 - Step 3 checkpoint still open: user prints `samples/sample-life.pdf`, scans it, and checks the answer and page.
 - User: TalkBack pass by ear (step 7). Back up `vaadacheck-release.jks` and its password.
 - User: rehearse the demo with the sentence spoken out loud (`docs/DEMO.md`); videos and pitch deck.
-- Pushing to GitHub: only when the user asks (no remote yet).
+- Repo is public at https://github.com/Fushiguro6286/VaadaCheck (pushed 18 Dec, user decision). Push again only when the user asks.
 
 ## Open decisions
 - **Kotlin 2.4.0 for LiteRT-LM: approved and done in step 1.** Tested in a throwaway copy on 17 Dec: LiteRT-LM 0.18.0 fails to compile with Kotlin 2.2.10 ("metadata is 2.4.0, expected 2.2.0"). With Kotlin 2.4.0 (toml `kotlin = "2.4.0"` plus `classpath("org.jetbrains.kotlin:kotlin-gradle-plugin:2.4.0")` in the root `buildscript`) and AGP 9.3.3, `assembleDebug` passes. Only compiled, not run on a phone.
