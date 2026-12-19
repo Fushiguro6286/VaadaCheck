@@ -62,4 +62,8 @@ class RealPaperRulesTest {
 
     @Test
     fun aMinimumForRidersIsNotThePaymentTerm() = assertNull(read("ins-lic-new-endowment").paymentYears)
+
+    @Test
+    fun proofNamesTheProduct_notTheAgents() =
+        assertEquals("LIC's NEW ENDOWMENT PLAN", read("ins-lic-new-endowment").typeEvidence.first().text)
 }

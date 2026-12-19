@@ -14,7 +14,7 @@ We ask people to trust us with their money papers and their conversations. So pr
 - The scanner is Google's document scanner, part of Google Play services. VaadaCheck itself does not ask for the camera.
 - The words are read on the phone with ML Kit text recognition. Its models are inside the app.
 - **Each page image is deleted as soon as its words are read.** The words stay in memory only, with their page numbers, so the app can check promises and answer your questions from the paper. They are never written to a file or a log.
-- "Try a sample" uses two invented papers that are built into the app.
+- "Try a sample" uses papers that are built into the app: two invented ones and 8 public ones from bank and insurer websites. Nothing is downloaded.
 
 ## The conversation
 

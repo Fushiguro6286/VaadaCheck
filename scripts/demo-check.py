@@ -64,7 +64,7 @@ def demo():
     sh(f"am force-stop {APP}")
     sh(f"am start -W -n {APP}/.MainActivity")
     tap("Try a sample")
-    tap("Sample Life")
+    tap("Sample Life insurance paper")
     wait("This is NOT an FD")
     tap("Listen to the promise")
     tap("Salesperson agrees")

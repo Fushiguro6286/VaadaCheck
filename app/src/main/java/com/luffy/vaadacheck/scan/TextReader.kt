@@ -61,7 +61,7 @@ suspend fun <T> forEachPdfPage(
     val file = File(context.cacheDir, "sample-reading.pdf")
     return try {
         withContext(Dispatchers.IO) { context.assets.open(assetPath).use { input -> file.outputStream().use { input.copyTo(it) } } }
-        forEachPdfPage(file, onPage = onPage)
+        forEachPdfPage(file, DocumentScanner.MAX_PAGES, onPage)
     } finally {
         file.delete()
     }
@@ -75,7 +75,8 @@ suspend fun <T> forEachPdfPage(
 ): List<T> =
     ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY).use { fd ->
         PdfRenderer(fd).use { pdf ->
-            (0 until minOf(pdf.pageCount, maxPages)).map { i ->
+            val count = minOf(pdf.pageCount, maxPages)
+            (0 until count).map { i ->
                 val bitmap = withContext(Dispatchers.Default) {
                     pdf.openPage(i).use { page ->
                         val width = 1240 // A4 at 150 dpi: letters are well above ML Kit's 16 px minimum
@@ -87,7 +88,7 @@ suspend fun <T> forEachPdfPage(
                     }
                 }
                 try {
-                    onPage(i, pdf.pageCount, bitmap)
+                    onPage(i, count, bitmap)
                 } finally {
                     bitmap.recycle()
                 }

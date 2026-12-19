@@ -7,7 +7,7 @@ package com.luffy.vaadacheck.core
 object DocumentAnalyzer {
 
     private val INSURANCE_WORDS = listOf(
-        "insurance", "premium", "policy", "policyholder", "sum assured", "life assured", "irdai", "uin", "ulip",
+        "insurance", "premium", "policy", "policyholder", "sum assured", "life assured", "irdai", "uin", "ulip", "endowment plan",
         "बीमा", "प्रीमियम", "बीमित राशि", "विमा", "विमाधारक", "पॉलिसी",
     )
     private val FD_WORDS = listOf(
@@ -15,7 +15,7 @@ object DocumentAnalyzer {
         "सावधि जमा", "फिक्स्ड डिपॉज़िट", "मुदत ठेव", "फिक्स्ड डिपॉझिट", "ठेव पावती", "व्याज दर", "व्याजदर",
     )
     /** Words that make a readable proof line for the Verdict screen. */
-    private val STRONG = setOf("insurance", "बीमा", "विमा", "मुदत ठेव", "fixed deposit", "term deposit", "सावधि जमा", "फिक्स्ड डिपॉज़िट")
+    private val STRONG = setOf("insurance", "endowment plan", "बीमा", "विमा", "मुदत ठेव", "fixed deposit", "term deposit", "सावधि जमा", "फिक्स्ड डिपॉज़िट")
     private const val NOT_FD = "not a fixed deposit"
 
     // "This is not a fixed deposit" is evidence for insurance, not for FD.

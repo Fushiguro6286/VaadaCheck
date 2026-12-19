@@ -2,6 +2,12 @@
 
 VaadaCheck was tested on 8 real, public documents from Indian banks and insurers (spec section 19). They are published on the companies' own websites. The PDFs are **not** in this repository: download them into `real-docs/` (git-ignored) to run the test yourself.
 
+## In the app: Try a sample
+
+The same 8 papers can be picked in **Try a sample** (20 Dec, user decision). To build the app with them, download the PDFs below and copy them into `app/src/main/assets/papers/` (git-ignored), with these file names. Without them the list is hidden and everything else works.
+
+The documents belong to the banks and insurers. VaadaCheck is not connected to them.
+
 ## How it runs
 
 The phone test (`app/src/androidTest/.../RealPaperTest.kt`) reads each PDF exactly like "Try a sample":
@@ -43,7 +49,7 @@ sh scripts/real-papers.sh          # phone connected and unlocked
 | HDFC Life | Insurance | p1 "An Individual Non-Linked Non-Participating Savings Life Insurance Plan" |
 | IndiaFirst | Insurance | p1 "...Endowment Life Insurance Plan" |
 | Kotak | Insurance | p1 "Life Insurance Plan" |
-| LIC | Insurance | p1 "...Insurance Marketing Firms." (a weak proof line, but the right answer) |
+| LIC | Insurance | p1 "LIC's NEW ENDOWMENT PLAN" (was the weak "...Insurance Marketing Firms." until 20 Dec) |
 
 ## Mistakes the real papers found, and the fixes
 

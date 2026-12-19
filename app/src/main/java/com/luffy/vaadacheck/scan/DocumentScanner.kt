@@ -16,9 +16,11 @@ import java.io.File
  * Play services downloads it the first time; [prepare] asks for that download early, while the phone is online.
  */
 object DocumentScanner {
+    const val MAX_PAGES = 10
+
     private val options = GmsDocumentScannerOptions.Builder()
         .setGalleryImportAllowed(true)
-        .setPageLimit(10)
+        .setPageLimit(MAX_PAGES)
         .setResultFormats(GmsDocumentScannerOptions.RESULT_FORMAT_JPEG)
         .setScannerMode(GmsDocumentScannerOptions.SCANNER_MODE_FULL)
         .build()

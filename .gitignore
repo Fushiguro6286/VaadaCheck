@@ -25,6 +25,7 @@ keystore.properties
 
 # Real bank papers and phone screenshots stay on this computer only
 /real-docs/
+/app/src/main/assets/papers/
 /screenshots/
 
 # Claude Code personal settings

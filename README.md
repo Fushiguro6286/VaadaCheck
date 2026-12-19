@@ -27,8 +27,8 @@ You need Android Studio (it brings the Android SDK and a JDK) and an Android pho
    ```sh
    export ANDROID_HOME="$LOCALAPPDATA/Android/Sdk"   # Git Bash on Windows; use your own SDK path elsewhere
    ./gradlew :app:assembleDebug           # app/build/outputs/apk/debug/app-debug.apk
-   ./gradlew :app:testDebugUnitTest       # 142 unit tests, most of them for the rules in core/
-   ./gradlew :app:assembleRelease         # arm64 phones only, about 69 MB
+   ./gradlew :app:testDebugUnitTest       # 143 unit tests, most of them for the rules in core/
+   ./gradlew :app:assembleRelease         # arm64 phones only, about 72 MB with the 8 real papers
    ```
 3. Install on a connected phone: `adb install -r app/build/outputs/apk/debug/app-debug.apk`.
 
@@ -48,7 +48,7 @@ Gradle runs on JDK 25 (`gradle/gradle-daemon-jvm.properties`). If that JDK is mi
 - **Hindi speech:** the first time you open Listen, the app checks for Android's on-device Hindi speech pack. If it is missing, it shows a download button (about 61 MB, needs internet once).
 - **Scanner:** the document scanner comes from Google Play services and is downloaded once while online. "Try a sample" does not need it.
 - **Quick open:** swipe down twice from the top, tap the pencil (edit) button, and drag the **VaadaCheck** tile into Quick Settings. Tapping it opens the app. On a locked phone it asks you to unlock first.
-- **Try a sample:** two invented papers are built in ("Sample Life", "Sample Bank"). They go through the same text reading and rules as a camera scan. Printable copies are in `samples/`.
+- **Try a sample:** pick one of 8 real papers from Indian banks and insurers (4 fixed deposit, 4 insurance), then listen and say a promise. They are read live by the phone, first 10 pages; no answer is stored. The PDFs belong to those companies, so they are not in this repository: a fresh clone shows only the two invented papers until you add them ([how](docs/REAL_PAPERS.md)). Two invented papers are also built in ("Sample Life", "Sample Bank"). They go through the same text reading and rules as a camera scan. Printable copies are in `samples/`.
 
 ## Optional: Gemma (extra AI check)
 

@@ -58,10 +58,21 @@ import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-/** Made-up papers bundled in the app. They are read exactly like a camera scan. */
-enum class Sample(val asset: String) {
+/** Papers bundled in the app. They are read exactly like a camera scan: no answer is stored with them. */
+enum class Sample(val asset: String, val paperName: String? = null) {
     LIFE("samples/sample-life.pdf"),
     BANK("samples/sample-bank.pdf"),
+
+    // Real papers from the companies' own websites (docs/REAL_PAPERS.md). Their PDFs are not in git, so a
+    // fresh clone builds without them. Names are as printed on the paper, so they are not translated.
+    HDFC_LIFE("papers/ins-hdfc-guaranteed-savings.pdf", "HDFC Life Guaranteed Savings Plan"),
+    DBS("papers/fd-dbs-form.pdf", "DBS Bank Resident Fixed Deposit Form"),
+    LIC("papers/ins-lic-new-endowment.pdf", "LIC's New Endowment Plan"),
+    IDFC("papers/fd-idfc-form.pdf", "IDFC FIRST Bank Fixed Deposit Form"),
+    KOTAK("papers/ins-kotak-guaranteed-savings.pdf", "Kotak Guaranteed Savings Plan"),
+    SBM("papers/fd-sbm-terms.pdf", "SBM Bank Fixed Deposit Terms"),
+    INDIAFIRST("papers/ins-indiafirst-guaranteed-benefit.pdf", "IndiaFirst Life Guaranteed Benefit Plan"),
+    UJJIVAN("papers/fd-ujjivan-terms.pdf", "Ujjivan Small Finance Bank Term Deposit Terms"),
 }
 
 sealed interface DocState {
