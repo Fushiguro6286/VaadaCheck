@@ -23,11 +23,14 @@ import com.luffy.vaadacheck.core.CheckResult
 import com.luffy.vaadacheck.core.DocLine
 import com.luffy.vaadacheck.core.DocumentAnalyzer
 import com.luffy.vaadacheck.core.DocumentFacts
+import com.luffy.vaadacheck.core.PaperAnswer
 import com.luffy.vaadacheck.core.PromiseChecker
+import com.luffy.vaadacheck.core.QuestionAnswerer
 import com.luffy.vaadacheck.listen.HearState
 import com.luffy.vaadacheck.listen.PromiseTracker
 import com.luffy.vaadacheck.listen.SpeechListener
 import com.luffy.vaadacheck.listen.Speaker
+import com.luffy.vaadacheck.core.spoken
 import com.luffy.vaadacheck.core.spokenReply
 import com.luffy.vaadacheck.receipt.ReceiptContent
 import com.luffy.vaadacheck.receipt.ReceiptItem
@@ -61,7 +64,7 @@ enum class Sample(val asset: String) {
 sealed interface DocState {
     data object Empty : DocState
     data class Reading(val page: Int, val total: Int) : DocState
-    data class Ready(val facts: DocumentFacts, val pages: Int) : DocState
+    data class Ready(val facts: DocumentFacts, val pages: Int, val lines: List<DocLine> = emptyList()) : DocState
     /** The pictures had no words we could read. */
     data object NoText : DocState
     data object CantRead : DocState
@@ -70,6 +73,12 @@ sealed interface DocState {
 
 /** The last finished sentences and the one being heard now. Words only: never saved or logged. */
 data class Captions(val done: List<String> = emptyList(), val now: String = "")
+
+/**
+ * A question the customer asked aloud or typed, answered from the paper.
+ * [afterPromise] is the newest promise at that moment, so cards stay in the order things were said.
+ */
+data class AnsweredQuestion(val id: Long, val afterPromise: Long, val question: String, val answer: PaperAnswer)
 
 data class CheckedPromise(val id: Long, val result: CheckResult, val byAi: Boolean = false)
 
@@ -93,6 +102,17 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
         val facts = (doc as? DocState.Ready)?.facts
         list.map { CheckedPromise(it.id, PromiseChecker.check(it.promise, facts), it.byAi) }
     }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    private val asked = MutableStateFlow<List<AnsweredQuestion>>(emptyList())
+
+    /** The customer's questions, newest first. Scanning a paper later answers them again. */
+    val questions: StateFlow<List<AnsweredQuestion>> = combine(_doc, asked) { doc, list ->
+        list.map { it.copy(answer = answerTo(it.question, doc)) }
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    /** True after "I'm asking": the next sentence is the customer's question, not a promise. */
+    private val _asking = MutableStateFlow(false)
+    val asking: StateFlow<Boolean> = _asking.asStateFlow()
 
     private val _captions = MutableStateFlow(Captions())
     val captions: StateFlow<Captions> = _captions.asStateFlow()
@@ -180,6 +200,7 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
 
     fun startListening() = speech.start()
     fun stopListening() {
+        _asking.value = false
         speaker.stop()
         speech.stop()
     }
@@ -194,11 +215,51 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
     fun typed(text: String) {
         if (text.isNotBlank()) {
             speechStartedAt = SystemClock.elapsedRealtime()
-            onHeard(text.trim(), final = true)
+            onPromiseWords(text.trim(), final = true)
         }
     }
 
+    /**
+     * The two talk buttons. One tap on "I'm asking" is one question: after it the app checks the salesperson
+     * again by itself, so a promise in the reply is never missed.
+     */
+    fun setAsking(on: Boolean) {
+        if (_asking.value == on) return
+        // What was being said so far belongs to the other person.
+        val half = _captions.value.now
+        if (half.isNotEmpty()) {
+            _captions.update { Captions((it.done + half).takeLast(2), "") }
+            if (on) tracker.hear(half, final = true)
+        }
+        _asking.value = on
+        if (_speaking.value) speaker.stop() else speech.newSentence()
+    }
+
+    fun ask(question: String) {
+        if (question.isBlank()) return
+        val q = question.trim()
+        val answer = answerTo(q, _doc.value)
+        asked.update { listOf(AnsweredQuestion((it.firstOrNull()?.id ?: 0) + 1, tracker.heard.firstOrNull()?.id ?: 0, q, answer)) + it }
+        speaker.say(answer.spoken())
+    }
+
+    fun removeQuestion(id: Long) = asked.update { list -> list.filterNot { it.id == id } }
+
+    private fun answerTo(question: String, doc: DocState): PaperAnswer {
+        val ready = doc as? DocState.Ready
+        return QuestionAnswerer.answer(question, ready?.facts, ready?.lines.orEmpty())
+    }
+
     private fun onHeard(text: String, final: Boolean) {
+        if (!_asking.value) return onPromiseWords(text, final)
+        _captions.update { if (final) Captions((it.done + text).takeLast(2), "") else it.copy(now = text) }
+        if (final) {
+            _asking.value = false
+            ask(text)
+        }
+    }
+
+    private fun onPromiseWords(text: String, final: Boolean) {
         _captions.update { if (final) Captions((it.done + text).takeLast(2), "") else it.copy(now = text) }
         val now = SystemClock.elapsedRealtime()
         tracker.hear(text, final).forEach {
@@ -320,7 +381,7 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
                 if (lines.isEmpty()) {
                     DocState.NoText
                 } else {
-                    DocState.Ready(withContext(Dispatchers.Default) { DocumentAnalyzer.analyze(lines) }, perPage.size)
+                    DocState.Ready(withContext(Dispatchers.Default) { DocumentAnalyzer.analyze(lines) }, perPage.size, lines)
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -343,6 +404,8 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
         _doc.value = DocState.Empty
         tracker.clear()
         heard.value = tracker.heard
+        asked.value = emptyList()
+        _asking.value = false
         _captions.value = Captions()
         foundAt.clear()
         saidAt.clear()

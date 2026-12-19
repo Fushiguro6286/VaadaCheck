@@ -13,7 +13,7 @@ We ask people to trust us with their money papers and their conversations. So pr
 
 - The scanner is Google's document scanner, part of Google Play services. VaadaCheck itself does not ask for the camera.
 - The words are read on the phone with ML Kit text recognition. Its models are inside the app.
-- **Each page image is deleted as soon as its words are read.** Only the facts the app needs stay in memory: the type of product, amounts, years, and the line and page each fact came from.
+- **Each page image is deleted as soon as its words are read.** The words stay in memory only, with their page numbers, so the app can check promises and answer your questions from the paper. They are never written to a file or a log.
 - "Try a sample" uses two invented papers that are built into the app.
 
 ## The conversation
@@ -23,6 +23,7 @@ We ask people to trust us with their money papers and their conversations. So pr
 - If a phone has no on-device speech, the app asks you separately before it uses Google's online recognizer. Then the badge says **Online**. It never switches to online on its own.
 - No audio is ever saved. The microphone stops when you leave Listen, tap Stop, or the app goes to the background.
 - If a promise was heard wrongly, you can remove it.
+- **I'm asking** works the same way: your question becomes text on the phone, and fixed rules look for the matching line on the paper. Nothing is sent anywhere.
 - When a promise is Contradicted, the app reads the paper's line aloud with Android's text-to-speech. While it speaks, the microphone pauses, so the app never writes down its own voice.
 
 ## Gemma (optional)
@@ -40,7 +41,7 @@ We ask people to trust us with their money papers and their conversations. So pr
 
 | What | Where | How long |
 |---|---|---|
-| Facts from the paper, heard promises, captions | Memory only | Until Delete everything or the app closes |
+| Words of the paper, heard promises, your questions, captions | Memory only | Until Delete everything or the app closes |
 | Page images | The app's private folder | Deleted right after reading |
 | Vaada Receipt PDF | The app's private folder | Until the next receipt or Delete everything |
 | Gemma model file (only if you add it) | The app's private folder | Until you uninstall the app |

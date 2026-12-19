@@ -13,7 +13,7 @@ object PromiseFinder {
     private const val W = "[\\p{L}\\p{M}]*"
     private fun words(vararg w: String) = Regex(L + "(" + w.joinToString("|") + ")" + R)
 
-    private val fdTerm = Regex(
+    internal val fdTerm = Regex(
         L + "(f\\.? ?d\\.?|fixed deposits?|एफ\\.? ?डी\\.?|फिक्स्ड डिपॉजिट|फिक्स डिपॉजिट|फिक्स्ड डिपाजिट|सावधि जमा)" + R,
     )
     private val clauseBreak = Regex(

@@ -1,8 +1,8 @@
 package com.luffy.vaadacheck.ui
 
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -15,12 +15,15 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -33,6 +36,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -43,15 +47,18 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
+import com.luffy.vaadacheck.R
 import com.luffy.vaadacheck.core.DocLine
 import com.luffy.vaadacheck.core.DocType
 import com.luffy.vaadacheck.core.DocumentFacts
 import com.luffy.vaadacheck.core.Fact
+import com.luffy.vaadacheck.core.mustPayFor
 import com.luffy.vaadacheck.core.verdict
+import com.luffy.vaadacheck.ui.components.AppName
+import com.luffy.vaadacheck.ui.components.formPaper
 import com.luffy.vaadacheck.ui.theme.Contradicted
 import com.luffy.vaadacheck.ui.theme.FormBlue
 import com.luffy.vaadacheck.ui.theme.Ink
-import com.luffy.vaadacheck.ui.theme.LocalAnekFonts
 import com.luffy.vaadacheck.ui.theme.NotFound
 import com.luffy.vaadacheck.ui.theme.Paper
 import com.luffy.vaadacheck.ui.theme.RuleLine
@@ -70,70 +77,53 @@ fun PaperScreen(
     onQuestions: () -> Unit = {},
     onRealReturn: () -> Unit = {},
 ) {
-    Column(Modifier.fillMaxSize().background(Paper)) {
-        Column(
-            Modifier
-                .weight(1f)
-                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 24.dp),
-        ) {
-            Spacer(Modifier.height(20.dp))
-            Text(
-                "VaadaCheck",
-                style = MaterialTheme.typography.titleLarge.copy(fontFamily = LocalAnekFonts.current.heavyCondensed),
-                color = StampBlue,
-            )
-            HorizontalDivider(Modifier.padding(top = 10.dp, bottom = 32.dp), thickness = 1.dp, color = RuleLine)
-            when (state) {
-                is DocState.Reading -> Reading(state)
-                is DocState.Ready -> {
-                    Verdict(state.facts, state.pages)
-                    Spacer(Modifier.height(28.dp))
-                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        SecondButton("Questions to ask", onQuestions)
-                        SecondButton("What you really earn", onRealReturn)
-                    }
-                }
-                DocState.NoText -> Problem(
-                    "No words found on these pages.",
-                    "Put the paper on a flat table in good light. Hold the phone straight above it, then scan again.",
-                )
-                DocState.CantRead -> Problem(
-                    "The pages could not be read.",
-                    "Scan the paper again. If it keeps happening, try a sample to check the app works.",
-                )
-                DocState.ScannerUnavailable -> Problem(
-                    "The scanner did not open.",
-                    "The scanner comes with Google Play services. Connect to the internet once so the phone can " +
-                        "download it, then try again. You can try a sample without it.",
-                )
-                DocState.Empty -> Problem("No paper yet.", "Scan the paper the salesperson gave you, or try a sample.")
+    val buttons = @Composable {
+        when (state) {
+            is DocState.Ready -> {
+                MainButton("Listen to the promise", R.drawable.ic_mic, onListen)
+                SecondButton("Scan another paper", onScan)
+                TextButton(
+                    onClick = onDeleteEverything,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+                    shape = FormShape,
+                ) { Text("Delete everything", style = MaterialTheme.typography.labelLarge, color = StampBlue) }
             }
-            Spacer(Modifier.height(24.dp))
+            DocState.ScannerUnavailable -> {
+                MainButton("Try a sample", onSample)
+                SecondButton("Try the scanner again", onScan)
+            }
+            else -> {
+                MainButton("Scan the paper", R.drawable.ic_scan, onScan)
+                SecondButton("Try a sample", onSample)
+            }
         }
-
-        // While reading there is nothing to press, so no button panel.
-        if (state !is DocState.Reading) BottomPanel {
-            when (state) {
-                is DocState.Ready -> {
-                    MainButton("Listen to the promise", onListen)
-                    SecondButton("Scan another paper", onScan)
-                    TextButton(
-                        onClick = onDeleteEverything,
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
-                        shape = FormShape,
-                    ) { Text("Delete everything", style = MaterialTheme.typography.labelLarge, color = StampBlue) }
-                }
-                DocState.ScannerUnavailable -> {
-                    MainButton("Try a sample", onSample)
-                    SecondButton("Try the scanner again", onScan)
-                }
-                else -> {
-                    MainButton("Scan the paper", onScan)
-                    SecondButton("Try a sample", onSample)
+    }
+    // While reading there is nothing to press, so no button panel.
+    FormPage(bottom = buttons.takeIf { state !is DocState.Reading }) {
+        when (state) {
+            is DocState.Reading -> Reading(state)
+            is DocState.Ready -> {
+                Verdict(state.facts, state.pages)
+                Spacer(Modifier.height(28.dp))
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    SecondButton("Questions to ask", onQuestions)
+                    SecondButton("What you really earn", onRealReturn)
                 }
             }
+            DocState.NoText -> Problem(
+                "No words found on these pages.",
+                "Put the paper on a flat table in good light. Hold the phone straight above it, then scan again.",
+            )
+            DocState.CantRead -> Problem(
+                "The pages could not be read.",
+                "Scan the paper again. If it keeps happening, try a sample to check the app works.",
+            )
+            DocState.ScannerUnavailable -> Problem(
+                "The scanner did not open.",
+                "The scanner comes with Google Play services. Connect to the internet once so the phone can " +
+                    "download it, then try again. You can try a sample without it.",
+            )
+            DocState.Empty -> Problem("No paper yet.", "Scan the paper the salesperson gave you, or try a sample.")
         }
     }
 }
@@ -188,7 +178,7 @@ private fun Verdict(facts: DocumentFacts, pages: Int) {
     if (facts.type == DocType.INSURANCE && years != null) {
         Spacer(Modifier.height(36.dp))
         Text(
-            "You must pay every year for ${years.value} years.",
+            mustPayFor(years.value),
             style = MaterialTheme.typography.headlineMedium,
             modifier = Modifier.semantics { heading() },
         )
@@ -209,13 +199,16 @@ fun PaperStrip(line: DocLine, modifier: Modifier = Modifier) {
     Column(
         modifier
             .fillMaxWidth()
-            .background(FormBlue, FormShape)
-            .border(1.dp, RuleLine, FormShape)
-            .padding(horizontal = 18.dp, vertical = 16.dp)
+            .formPaper()
             .clearAndSetSemantics { contentDescription = "Written on page ${line.page}: ${line.text}" },
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Text("Page ${line.page}", style = MaterialTheme.typography.labelLarge, color = StampBlue)
+        Text(
+            "Page ${line.page}",
+            style = MaterialTheme.typography.labelLarge,
+            color = Paper,
+            modifier = Modifier.background(StampBlue, RoundedCornerShape(4.dp)).padding(horizontal = 10.dp, vertical = 2.dp),
+        )
         Text("“${line.text}”", style = MaterialTheme.typography.bodyLarge)
     }
 }
@@ -254,21 +247,34 @@ fun BottomPanel(content: @Composable () -> Unit) {
 }
 
 @Composable
-fun MainButton(text: String, onClick: () -> Unit) {
+fun MainButton(text: String, onClick: () -> Unit) = MainButton(text, null, onClick)
+
+/** [icon]: a white line drawing, tinted to the button's text colour. */
+@Composable
+fun MainButton(text: String, @DrawableRes icon: Int?, onClick: () -> Unit) {
     Button(onClick = onClick, modifier = Modifier.fillMaxWidth().heightIn(min = 72.dp), shape = FormShape) {
+        icon?.let { ButtonIcon(it, Paper) }
         Text(text, style = MaterialTheme.typography.labelLarge, color = Paper, textAlign = TextAlign.Center)
     }
 }
 
 @Composable
-fun SecondButton(text: String, onClick: () -> Unit, color: Color = StampBlue) {
+fun SecondButton(text: String, onClick: () -> Unit, @DrawableRes icon: Int? = null) {
     OutlinedButton(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp),
         shape = FormShape,
-        border = BorderStroke(2.dp, color),
-        colors = ButtonDefaults.outlinedButtonColors(containerColor = Paper, contentColor = color),
-    ) { Text(text, style = MaterialTheme.typography.labelLarge, color = color, textAlign = TextAlign.Center) }
+        border = BorderStroke(2.dp, StampBlue),
+        colors = ButtonDefaults.outlinedButtonColors(containerColor = Paper, contentColor = StampBlue),
+    ) {
+        icon?.let { ButtonIcon(it, StampBlue) }
+        Text(text, style = MaterialTheme.typography.labelLarge, color = StampBlue, textAlign = TextAlign.Center)
+    }
+}
+
+@Composable
+private fun ButtonIcon(@DrawableRes icon: Int, tint: Color) {
+    Icon(painterResource(icon), contentDescription = null, tint = tint, modifier = Modifier.padding(end = 12.dp).size(28.dp))
 }
 
 private val previewFacts = DocumentFacts(
@@ -317,11 +323,7 @@ fun FormPage(
                 .padding(horizontal = 24.dp),
         ) {
             Spacer(Modifier.height(20.dp))
-            Text(
-                "VaadaCheck",
-                style = MaterialTheme.typography.titleLarge.copy(fontFamily = LocalAnekFonts.current.heavyCondensed),
-                color = StampBlue,
-            )
+            AppName()
             HorizontalDivider(Modifier.padding(top = 10.dp, bottom = 32.dp), thickness = 1.dp, color = RuleLine)
             content()
             Spacer(Modifier.height(24.dp))

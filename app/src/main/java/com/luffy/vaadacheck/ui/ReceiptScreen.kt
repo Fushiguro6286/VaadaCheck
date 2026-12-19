@@ -103,6 +103,17 @@ fun ReceiptScreen(session: SessionViewModel, promises: List<CheckedPromise>, con
     }
 }
 
+/** Anek has no tick character, so it is drawn. */
+@Composable
+fun Tick() = Canvas(Modifier.size(22.dp)) {
+    val tick = Path().apply {
+        moveTo(size.width * 0.12f, size.height * 0.55f)
+        lineTo(size.width * 0.42f, size.height * 0.82f)
+        lineTo(size.width * 0.9f, size.height * 0.2f)
+    }
+    drawPath(tick, Paper, style = Stroke(width = size.width * 0.16f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+}
+
 /** A radio-style choice drawn as a big button: filled when chosen, filled and ticked when chosen (not colour alone). */
 @Composable
 private fun ChoiceButton(text: String, selected: Boolean, color: Color, onClick: () -> Unit) {
@@ -121,15 +132,7 @@ private fun ChoiceButton(text: String, selected: Boolean, color: Color, onClick:
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (selected) {
-                // Anek has no tick character, so it is drawn.
-                Canvas(Modifier.size(22.dp)) {
-                    val tick = Path().apply {
-                        moveTo(size.width * 0.12f, size.height * 0.55f)
-                        lineTo(size.width * 0.42f, size.height * 0.82f)
-                        lineTo(size.width * 0.9f, size.height * 0.2f)
-                    }
-                    drawPath(tick, Paper, style = Stroke(width = size.width * 0.16f, cap = StrokeCap.Round, join = StrokeJoin.Round))
-                }
+                Tick()
                 Spacer(Modifier.width(10.dp))
             }
             Text(text, style = MaterialTheme.typography.labelLarge, color = if (selected) Paper else color, textAlign = TextAlign.Center)

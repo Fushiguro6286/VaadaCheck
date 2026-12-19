@@ -143,6 +143,13 @@ class SpeechListener(
         }
     }
 
+    /** Cuts the sentence being heard, so the next words start a new one. */
+    fun newSentence() {
+        if (held) return
+        hold(true)
+        hold(false)
+    }
+
     private fun List<String>.hasHindi() = any { it.equals(HINDI, ignoreCase = true) }
 
     private fun intent(m: SpeechMode) = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {

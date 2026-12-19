@@ -22,40 +22,17 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import com.luffy.vaadacheck.core.DocLine
-import com.luffy.vaadacheck.core.DocType
 import com.luffy.vaadacheck.core.DocumentFacts
-import com.luffy.vaadacheck.core.verdict
+import com.luffy.vaadacheck.core.QuestionAnswerer
 import com.luffy.vaadacheck.ui.theme.RuleLine
 import java.util.Locale
 
-private data class Answer(val words: String, val proof: DocLine?)
-
-private const val NOT_WRITTEN = "This paper does not say. Ask the bank to show you where it is written."
-
-/** Spec section 8, screen 6: the three questions, answered from the paper when it says so. */
-private fun answers(facts: DocumentFacts?): List<Pair<String, Answer>> {
-    val none = Answer("Scan the paper to see what it says.", null)
-    return listOf(
-        "Is this an FD or insurance?" to when {
-            facts == null -> none
-            facts.type == DocType.UNSURE -> Answer(facts.type.verdict(), null)
-            else -> Answer(facts.type.verdict(), facts.typeEvidence.firstOrNull())
-        },
-        "For how many years must I pay?" to when {
-            facts == null -> none
-            facts.paymentYears != null ->
-                Answer("You must pay every year for ${facts.paymentYears.value} years.", facts.paymentYears.source)
-            else -> Answer(NOT_WRITTEN, null)
-        },
-        "What do I get back if I stop after two years?" to when {
-            facts == null -> none
-            facts.lockIn != null -> Answer("The paper says:", facts.lockIn)
-            facts.freeWithdrawal != null -> Answer("The paper says:", facts.freeWithdrawal)
-            else -> Answer(NOT_WRITTEN, null)
-        },
-    )
-}
+/** Spec section 8, screen 6. Answered by the same rules as the customer's own questions. */
+private val QUESTIONS = listOf(
+    "Is this an FD or insurance?",
+    "For how many years must I pay?",
+    "What do I get back if I stop after two years?",
+)
 
 @Composable
 fun QuestionsScreen(facts: DocumentFacts?) {
@@ -84,7 +61,7 @@ fun QuestionsScreen(facts: DocumentFacts?) {
         }
     }
 
-    val qa = answers(facts)
+    val qa = QUESTIONS.map { it to QuestionAnswerer.answer(it, facts) }
     FormPage(bottom = {
         when {
             speaking -> MainButton("Stop reading") { tts.value?.stop() }
@@ -94,7 +71,7 @@ fun QuestionsScreen(facts: DocumentFacts?) {
             else -> MainButton("Read aloud") {
                 // The question, then the answer in words. The quoted paper lines are on screen.
                 val text = qa.mapIndexed { i, (q, a) ->
-                    "Question ${i + 1}. $q ${a.words} ${a.proof?.text?.takeIf { a.words == "The paper says:" } ?: ""}"
+                    "Question ${i + 1}. $q ${a.words} ${a.line?.text?.takeIf { a.words == QuestionAnswerer.PAPER_SAYS } ?: ""}"
                 }.joinToString(" ")
                 tts.value?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "questions")
             }
@@ -114,7 +91,7 @@ fun QuestionsScreen(facts: DocumentFacts?) {
             ) {
                 Text(question, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.semantics { heading() })
                 Text(answer.words, style = MaterialTheme.typography.bodyLarge)
-                answer.proof?.let { PaperStrip(it) }
+                answer.line?.let { PaperStrip(it) }
             }
         }
     }

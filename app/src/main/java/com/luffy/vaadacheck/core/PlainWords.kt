@@ -41,3 +41,12 @@ fun CheckResult.spokenReply(): String {
     val said = "They said: ${promise.plainTitle()}."
     return evidence?.let { "$said The paper says, on page ${it.page}: ${it.text.trim().trimEnd('.')}." } ?: "$said $explanation"
 }
+
+fun mustPayFor(years: Int): String = if (years == 1) "You must pay once." else "You must pay every year for $years years."
+
+/** Read aloud when the customer asked something (spec section 19). */
+fun PaperAnswer.spoken(): String {
+    if (line == null) return words
+    val paper = "The paper says, on page ${line.page}: ${line.text.trim().trimEnd('.')}."
+    return if (words == QuestionAnswerer.PAPER_SAYS) paper else "$paper $words"
+}

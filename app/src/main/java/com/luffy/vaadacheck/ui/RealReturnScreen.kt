@@ -1,10 +1,14 @@
 package com.luffy.vaadacheck.ui
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -17,6 +21,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -34,6 +39,7 @@ import com.luffy.vaadacheck.core.ReturnCalculator
 import com.luffy.vaadacheck.core.formatRupees
 import com.luffy.vaadacheck.core.formatYearlyRate
 import com.luffy.vaadacheck.core.plain
+import com.luffy.vaadacheck.ui.theme.FormBlue
 import com.luffy.vaadacheck.ui.theme.Ink
 import com.luffy.vaadacheck.ui.theme.Paper
 import com.luffy.vaadacheck.ui.theme.StampBlue
@@ -78,8 +84,12 @@ fun RealReturnScreen(facts: DocumentFacts?, promisedRate: Double?, onReceipt: ()
             if (rate != null && promisedRate != null && promisedRate > rate) {
                 val atPromised = ReturnCalculator.payoutAt(promisedRate, p!!, y!!, t!!).toLong()
                 Spacer(Modifier.height(16.dp))
+                RateBar("They said ${promisedRate.plain()}%", 1f, StampBlue, StampBlue)
+                Spacer(Modifier.height(10.dp))
+                RateBar("The paper: ${formatYearlyRate(rate)}", (rate / promisedRate).toFloat(), FormBlue, StampBlue)
+                Spacer(Modifier.height(20.dp))
                 Text(
-                    "They said ${promisedRate.plain()}%. At ${promisedRate.plain()}% a year you would get " +
+                    "At ${promisedRate.plain()}% a year you would get " +
                         "${formatRupees(atPromised)}, not ${formatRupees(m!!)}.",
                     style = MaterialTheme.typography.headlineMedium,
                 )
@@ -105,6 +115,20 @@ fun RealReturnScreen(facts: DocumentFacts?, promisedRate: Double?, onReceipt: ()
             NumberField("Amount you get then (₹)", payout, facts?.maturityAmount) { payout = it }
         }
     }
+}
+
+/** One rate as a bar, [share] of the promised one. Said is solid blue, written is pale blue, as everywhere else. */
+@Composable
+private fun RateBar(words: String, share: Float, fill: Color, edge: Color) {
+    Text(words, style = MaterialTheme.typography.titleLarge)
+    Box(
+        Modifier
+            .padding(top = 4.dp)
+            .fillMaxWidth(share.coerceIn(0.01f, 1f))
+            .height(26.dp)
+            .background(fill)
+            .border(2.dp, edge),
+    )
 }
 
 @Composable

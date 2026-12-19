@@ -1,0 +1,5 @@
+<!-- A page with lines between scanner corners. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="28dp" android:height="28dp" android:viewportWidth="28" android:viewportHeight="28">
+    <path android:strokeColor="#FFFFFF" android:strokeWidth="2.4" android:strokeLineCap="round" android:strokeLineJoin="round"
+        android:pathData="M3,8V3H8 M20,3H25V8 M25,20V25H20 M8,25H3V20 M9,9.5H19 M9,14H19 M9,18.5H15" />
+</vector>

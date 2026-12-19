@@ -12,10 +12,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -27,6 +29,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -48,10 +52,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -64,6 +71,7 @@ import com.luffy.vaadacheck.core.Status
 import com.luffy.vaadacheck.listen.HearProblem
 import com.luffy.vaadacheck.listen.HearState
 import com.luffy.vaadacheck.listen.SpeechMode
+import com.luffy.vaadacheck.ui.components.AppName
 import com.luffy.vaadacheck.ui.components.StatusStamp
 import com.luffy.vaadacheck.ui.theme.FormBlue
 import com.luffy.vaadacheck.ui.theme.Ink
@@ -82,7 +90,10 @@ fun ListenScreen(session: SessionViewModel, onScan: () -> Unit, onRealReturn: ()
     val promises by session.promises.collectAsStateWithLifecycle()
     val doc by session.doc.collectAsStateWithLifecycle()
     val speaking by session.speaking.collectAsStateWithLifecycle()
+    val questions by session.questions.collectAsStateWithLifecycle()
+    val asking by session.asking.collectAsStateWithLifecycle()
     var typing by rememberSaveable { mutableStateOf(false) }
+    var typingQuestion by rememberSaveable { mutableStateOf(false) }
 
     fun micAllowed() = context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
     var allowed by remember { mutableStateOf(micAllowed()) }
@@ -102,9 +113,24 @@ fun ListenScreen(session: SessionViewModel, onScan: () -> Unit, onRealReturn: ()
     val gemmaState by session.gemma.state.collectAsStateWithLifecycle()
 
     val scroll = rememberScrollState()
-    LaunchedEffect(promises.firstOrNull()?.id) { scroll.animateScrollTo(0) }
+    LaunchedEffect(promises.firstOrNull()?.id, questions.firstOrNull()?.id) { scroll.animateScrollTo(0) }
 
+    val typeInstead = { typingQuestion = false; typing = true }
+    val typeButton = @Composable {
+        if (asking) {
+            SecondButton("Type my question", {
+                session.setAsking(false) // the microphone goes back to the salesperson
+                typingQuestion = true
+                typing = true
+            })
+        } else {
+            SecondButton("Type what they said", typeInstead)
+        }
+    }
+    // With large text four buttons would cover half the screen: typing moves up into the scrolling part.
+    val bigText = LocalDensity.current.fontScale > BIG_TEXT
     val noMic = !allowed || hear == HearState.Failed(HearProblem.NO_MIC_PERMISSION)
+    val listening = !noMic && !speaking && (hear is HearState.Listening || hear == HearState.Starting)
     Column(Modifier.fillMaxSize().background(Paper)) {
         Column(
             Modifier
@@ -121,11 +147,7 @@ fun ListenScreen(session: SessionViewModel, onScan: () -> Unit, onRealReturn: ()
                 verticalArrangement = Arrangement.spacedBy(10.dp),
                 itemVerticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(
-                    "VaadaCheck",
-                    style = MaterialTheme.typography.titleLarge.copy(fontFamily = LocalAnekFonts.current.heavyCondensed),
-                    color = StampBlue,
-                )
+                AppName()
                 ModeBadge(if (noMic) HearState.Off else hear)
             }
             HorizontalDivider(Modifier.padding(top = 10.dp, bottom = 24.dp), thickness = 1.dp, color = RuleLine)
@@ -134,7 +156,7 @@ fun ListenScreen(session: SessionViewModel, onScan: () -> Unit, onRealReturn: ()
                 Spacer(Modifier.height(16.dp))
             }
 
-            CaptionArea(captions, if (noMic) null else hear)
+            CaptionArea(captions, if (noMic) null else hear, asking)
             val problem = when {
                 noMic -> PROBLEM_NO_MIC
                 // The microphone is paused meanwhile, so the app never captions its own voice.
@@ -154,10 +176,19 @@ fun ListenScreen(session: SessionViewModel, onScan: () -> Unit, onRealReturn: ()
                 )
             }
 
-            if (promises.isNotEmpty()) {
+            if (listening && bigText && !typing) {
+                Spacer(Modifier.height(20.dp))
+                typeButton()
+            }
+
+            if (promises.isNotEmpty() || questions.isNotEmpty()) {
                 Spacer(Modifier.height(32.dp))
+                val counts = listOfNotNull(
+                    promises.size.takeIf { it > 0 }?.let { if (it == 1) "1 promise" else "$it promises" },
+                    questions.size.takeIf { it > 0 }?.let { if (it == 1) "1 question" else "$it questions" },
+                )
                 Text(
-                    if (promises.size == 1) "1 promise" else "${promises.size} promises",
+                    counts.joinToString(", "),
                     style = MaterialTheme.typography.headlineMedium,
                     modifier = Modifier.semantics { heading() },
                 )
@@ -167,7 +198,8 @@ fun ListenScreen(session: SessionViewModel, onScan: () -> Unit, onRealReturn: ()
                     Spacer(Modifier.height(12.dp))
                     SecondButton("Scan the paper", onScan)
                 }
-                promises.forEach { item ->
+                questions.filter { it.afterPromise >= (promises.firstOrNull()?.id ?: 0) }.forEach { QuestionCard(it, session) }
+                promises.forEachIndexed { i, item ->
                     key(item.id) {
                         Spacer(Modifier.height(20.dp))
                         PromiseCard(
@@ -181,18 +213,26 @@ fun ListenScreen(session: SessionViewModel, onScan: () -> Unit, onRealReturn: ()
                             },
                         )
                     }
+                    // Questions asked before this promise and after the one below it.
+                    val older = promises.getOrNull(i + 1)?.id ?: 0
+                    questions.filter { it.afterPromise in older..<item.id }.forEach { QuestionCard(it, session) }
                 }
-                Spacer(Modifier.height(28.dp))
-                SecondButton("Make the Vaada Receipt", onReceipt)
+                if (promises.isNotEmpty()) {
+                    Spacer(Modifier.height(28.dp))
+                    SecondButton("Make the Vaada Receipt", onReceipt)
+                }
             }
             Spacer(Modifier.height(24.dp))
         }
 
         BottomPanel {
             if (typing) {
-                TypeBox(onCheck = { session.typed(it) }, onClose = { typing = false })
+                TypeBox(
+                    question = typingQuestion,
+                    onCheck = { if (typingQuestion) session.ask(it) else session.typed(it) },
+                    onClose = { typing = false },
+                )
             } else {
-                val typeInstead = { typing = true }
                 when {
                     noMic -> {
                         MainButton("Open settings") {
@@ -206,9 +246,10 @@ fun ListenScreen(session: SessionViewModel, onScan: () -> Unit, onRealReturn: ()
                         MainButton("Stop reading aloud") { session.stopReading() }
                         SecondButton("Type what they said", typeInstead)
                     }
-                    hear is HearState.Listening || hear == HearState.Starting -> {
+                    listening -> {
+                        TalkButtons(asking, onPick = { session.setAsking(it) })
                         MainButton("Stop listening") { session.stopListening() }
-                        SecondButton("Type what they said", typeInstead)
+                        if (!bigText) typeButton()
                     }
                     hear == HearState.NeedsHindi && Build.VERSION.SDK_INT >= 33 -> {
                         MainButton("Download Hindi speech") { session.downloadHindi() }
@@ -232,6 +273,8 @@ fun ListenScreen(session: SessionViewModel, onScan: () -> Unit, onRealReturn: ()
         }
     }
 }
+
+private const val BIG_TEXT = 1.3f
 
 private const val PROBLEM_NO_MIC =
     "VaadaCheck needs the microphone to hear the salesperson. Allow it in Settings, or type what they said."
@@ -278,12 +321,13 @@ private fun ModeBadge(hear: HearState) {
 }
 
 @Composable
-private fun CaptionArea(captions: Captions, hear: HearState?) {
+private fun CaptionArea(captions: Captions, hear: HearState?, asking: Boolean) {
     val style = captionStyle(LocalAnekFonts.current)
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         captions.done.forEach { Text(it, style = style, color = Ink.copy(alpha = 0.6f)) }
         when {
             captions.now.isNotEmpty() -> Text(captions.now, style = style)
+            asking -> Text("Ask your question now.", style = style)
             hear is HearState.Listening && captions.done.isEmpty() ->
                 Text("Listening. Ask the salesperson to explain the plan.", style = style)
             hear == HearState.Starting -> Text("Starting the microphone.", style = style)
@@ -318,19 +362,95 @@ private fun PromiseCard(item: CheckedPromise, onLanded: () -> Unit, onRemove: ()
         r.evidence?.let { PaperStrip(it) }
         if (item.byAi) Text(AI_FOUND, style = MaterialTheme.typography.bodyLarge)
         onRealReturn?.let { SecondButton("What you really earn", it) }
-        TextButton(onClick = onRemove, modifier = Modifier.heightIn(min = 56.dp), shape = FormShape) {
-            Text(
-                "Heard wrongly? Remove",
-                style = MaterialTheme.typography.labelLarge.copy(textDecoration = TextDecoration.Underline),
-                color = StampBlue,
-            )
+        RemoveButton(onRemove)
+    }
+}
+
+/** The two talk buttons (spec section 19): whose words come next. The chosen one is filled and ticked. */
+@Composable
+private fun TalkButtons(asking: Boolean, onPick: (Boolean) -> Unit) {
+    val both = listOf("Salesperson speaking" to false, "I'm asking" to true)
+    // Side by side when the words fit, one above the other with large text.
+    if (LocalDensity.current.fontScale <= BIG_TEXT) {
+        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).selectableGroup(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            both.forEach { (text, ask) -> TalkButton(text, asking == ask, Modifier.weight(if (ask) 1f else 1.35f).fillMaxHeight()) { onPick(ask) } }
         }
+    } else {
+        Column(Modifier.fillMaxWidth().selectableGroup(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            both.forEach { (text, ask) -> TalkButton(text, asking == ask, Modifier.fillMaxWidth()) { onPick(ask) } }
+        }
+    }
+}
+
+@Composable
+private fun TalkButton(text: String, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    Row(
+        modifier
+            .heightIn(min = 64.dp)
+            .background(if (selected) Ink else Paper, FormShape)
+            .border(2.dp, Ink, FormShape)
+            .selectable(selected, role = Role.RadioButton, onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (selected) Tick()
+        Text(
+            text,
+            style = MaterialTheme.typography.labelLarge,
+            color = if (selected) Paper else Ink,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.weight(1f, fill = false),
+        )
+    }
+}
+
+/** What the customer asked, and the paper's own line and page. No stamp: stamps are only for promises. */
+@Composable
+private fun QuestionCard(item: AnsweredQuestion, session: SessionViewModel) = key("question", item.id) {
+    Spacer(Modifier.height(20.dp))
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .border(1.dp, RuleLine, FormShape)
+            .padding(18.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .border(2.dp, StampBlue, RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp, bottomEnd = 4.dp, bottomStart = 18.dp))
+                .padding(horizontal = 18.dp, vertical = 14.dp)
+                .semantics(mergeDescendants = true) {},
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Text("You asked", style = MaterialTheme.typography.labelLarge, color = StampBlue)
+            Text("“${item.question}”", style = MaterialTheme.typography.bodyLarge)
+        }
+        Text(
+            item.answer.words,
+            style = MaterialTheme.typography.titleLarge,
+            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+        )
+        item.answer.line?.let { PaperStrip(it) }
+        RemoveButton { session.removeQuestion(item.id) }
+    }
+}
+
+@Composable
+private fun RemoveButton(onRemove: () -> Unit) {
+    TextButton(onClick = onRemove, modifier = Modifier.heightIn(min = 56.dp), shape = FormShape) {
+        Text(
+            "Heard wrongly? Remove",
+            style = MaterialTheme.typography.labelLarge.copy(textDecoration = TextDecoration.Underline),
+            color = StampBlue,
+        )
     }
 }
 
 /** Spoken words: a solid blue speech bubble, so "said" never looks like "written" (spec section 8). */
 @Composable
-fun SpeechBubble(text: String) {
+fun SpeechBubble(text: String, label: String = "They said") {
     Column(
         Modifier
             .fillMaxWidth()
@@ -339,18 +459,18 @@ fun SpeechBubble(text: String) {
             .semantics(mergeDescendants = true) {},
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Text("They said", style = MaterialTheme.typography.labelLarge, color = Paper.copy(alpha = 0.85f))
+        Text(label, style = MaterialTheme.typography.labelLarge, color = Paper.copy(alpha = 0.85f))
         Text("“$text”", style = MaterialTheme.typography.bodyLarge, color = Paper)
     }
 }
 
 @Composable
-private fun TypeBox(onCheck: (String) -> Unit, onClose: () -> Unit) {
+private fun TypeBox(question: Boolean, onCheck: (String) -> Unit, onClose: () -> Unit) {
     var text by rememberSaveable { mutableStateOf("") }
     OutlinedTextField(
         value = text,
         onValueChange = { text = it },
-        label = { Text("What did they say?", style = MaterialTheme.typography.bodyLarge) },
+        label = { Text(if (question) "What do you want to ask?" else "What did they say?", style = MaterialTheme.typography.bodyLarge) },
         textStyle = MaterialTheme.typography.bodyLarge,
         minLines = 2,
         modifier = Modifier.fillMaxWidth(),
@@ -360,7 +480,7 @@ private fun TypeBox(onCheck: (String) -> Unit, onClose: () -> Unit) {
             focusedLabelColor = StampBlue, unfocusedLabelColor = Ink,
         ),
     )
-    MainButton("Check what they said") {
+    MainButton(if (question) "Find it on the paper" else "Check what they said") {
         onCheck(text)
         text = ""
     }
