@@ -26,10 +26,10 @@ sealed interface HearState {
     data object Off : HearState
     data object Starting : HearState
     data class Listening(val mode: SpeechMode) : HearState
-    /** On-device speech exists, but its Hindi pack is not on the phone yet. */
-    data object NeedsHindi : HearState
-    data object DownloadingHindi : HearState
-    /** No on-device speech: the user must agree before sound goes to the online service. */
+    /** On-device speech exists, but the pack for this language is not on the phone yet. */
+    data object NeedsDownload : HearState
+    data object Downloading : HearState
+    /** No on-device speech for this language: the user must agree before sound goes to the online service. */
     data object AskOnline : HearState
     data class Failed(val problem: HearProblem) : HearState
 }
@@ -54,6 +54,9 @@ class SpeechListener(
     private var held = false
     private var failsInRow = 0
 
+    /** The main language to listen for, like "hi-IN". Hindi and English words are always allowed too. Set it while stopped. */
+    var language = HINDI
+
     fun start() {
         if (wanted && _state.value is HearState.Listening) return
         wanted = true
@@ -63,7 +66,7 @@ class SpeechListener(
             return
         }
         _state.value = HearState.Starting
-        if (Build.VERSION.SDK_INT >= 33) checkHindi() else open(SpeechMode.ON_DEVICE)
+        if (Build.VERSION.SDK_INT >= 33) checkLanguage() else open(SpeechMode.ON_DEVICE)
     }
 
     /** The user agreed to send sound to the online service. */
@@ -78,16 +81,16 @@ class SpeechListener(
     }
 
     @RequiresApi(33)
-    fun downloadHindi() {
+    fun downloadLanguage() {
         val r = recognizerFor(SpeechMode.ON_DEVICE) ?: return
-        _state.value = HearState.DownloadingHindi
+        _state.value = HearState.Downloading
         if (Build.VERSION.SDK_INT >= 34) {
             // After any answer, check support again instead of trusting the download callback (spec section 9).
             r.triggerModelDownload(intent(SpeechMode.ON_DEVICE), context.mainExecutor, object : ModelDownloadListener {
                 override fun onProgress(completedPercent: Int) {}
-                override fun onSuccess() = checkHindi()
+                override fun onSuccess() = checkLanguage()
                 override fun onScheduled() {}
-                override fun onError(error: Int) = checkHindi()
+                override fun onError(error: Int) = checkLanguage()
             })
         } else {
             r.triggerModelDownload(intent(SpeechMode.ON_DEVICE))
@@ -95,7 +98,7 @@ class SpeechListener(
     }
 
     @RequiresApi(33)
-    fun checkHindi() {
+    fun checkLanguage() {
         val r = recognizerFor(SpeechMode.ON_DEVICE) ?: return
         r.checkRecognitionSupport(intent(SpeechMode.ON_DEVICE), context.mainExecutor, object : RecognitionSupportCallback {
             override fun onSupportResult(support: RecognitionSupport) {
@@ -104,9 +107,9 @@ class SpeechListener(
                 Log.i(TAG, "On-device speech: installed=${support.installedOnDeviceLanguages} pending=${support.pendingOnDeviceLanguages} " +
                     "supported=${support.supportedOnDeviceLanguages.filter { it.startsWith("hi") || it.startsWith("en") }}")
                 _state.value = when {
-                    support.installedOnDeviceLanguages.hasHindi() -> return open(SpeechMode.ON_DEVICE)
-                    support.pendingOnDeviceLanguages.hasHindi() -> HearState.DownloadingHindi
-                    support.supportedOnDeviceLanguages.hasHindi() -> HearState.NeedsHindi
+                    support.installedOnDeviceLanguages.hasOurs() -> return open(SpeechMode.ON_DEVICE)
+                    support.pendingOnDeviceLanguages.hasOurs() -> HearState.Downloading
+                    support.supportedOnDeviceLanguages.hasOurs() -> HearState.NeedsDownload
                     else -> HearState.AskOnline
                 }
             }
@@ -150,17 +153,17 @@ class SpeechListener(
         hold(false)
     }
 
-    private fun List<String>.hasHindi() = any { it.equals(HINDI, ignoreCase = true) }
+    private fun List<String>.hasOurs() = any { it.equals(language, ignoreCase = true) }
 
     private fun intent(m: SpeechMode) = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
         putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-        putExtra(RecognizerIntent.EXTRA_LANGUAGE, HINDI)
+        putExtra(RecognizerIntent.EXTRA_LANGUAGE, language)
         putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
         putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, m == SpeechMode.ON_DEVICE)
         if (Build.VERSION.SDK_INT >= 34) {
             // High precision: the balanced mode makes more Hinglish mistakes (spec section 9).
             putExtra(RecognizerIntent.EXTRA_ENABLE_LANGUAGE_SWITCH, RecognizerIntent.LANGUAGE_SWITCH_HIGH_PRECISION)
-            putStringArrayListExtra(RecognizerIntent.EXTRA_LANGUAGE_SWITCH_ALLOWED_LANGUAGES, arrayListOf(HINDI, ENGLISH))
+            putStringArrayListExtra(RecognizerIntent.EXTRA_LANGUAGE_SWITCH_ALLOWED_LANGUAGES, ArrayList(listOf(language, HINDI, ENGLISH).distinct()))
         }
     }
 
@@ -229,7 +232,7 @@ class SpeechListener(
                 SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> fail(HearProblem.NO_MIC_PERMISSION)
                 SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED, SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE ->
                     if (mode == SpeechMode.ON_DEVICE && Build.VERSION.SDK_INT >= 33) {
-                        _state.value = HearState.NeedsHindi
+                        _state.value = HearState.NeedsDownload
                     } else {
                         recognizer?.destroy()
                         recognizer = null
@@ -254,9 +257,9 @@ class SpeechListener(
     private fun Bundle?.bestText(): String? =
         this?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.takeIf { it.isNotBlank() }
 
-    private companion object {
-        const val TAG = "VaadaCheck"
+    companion object {
+        private const val TAG = "VaadaCheck"
         const val HINDI = "hi-IN"
-        const val ENGLISH = "en-IN"
+        private const val ENGLISH = "en-IN"
     }
 }

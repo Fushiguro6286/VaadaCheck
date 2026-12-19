@@ -9,6 +9,7 @@ import android.text.Layout
 import android.text.StaticLayout
 import android.text.TextPaint
 import androidx.core.content.FileProvider
+import com.luffy.vaadacheck.core.tr
 import com.luffy.vaadacheck.ui.theme.anekTypeface
 import java.io.File
 
@@ -54,7 +55,7 @@ object ReceiptPdf {
             var y = 0f
             fun finishPage() {
                 val p = page ?: return
-                val footer = layout(ReceiptContent.FOOTER + "   Page $pageNo", footerPaint)
+                val footer = layout(ReceiptContent.FOOTER + "   " + tr("Page {0}", pageNo), footerPaint)
                 p.canvas.save()
                 p.canvas.translate(MARGIN, PAGE_H - MARGIN - footer.height)
                 footer.draw(p.canvas)
@@ -99,7 +100,7 @@ object ReceiptPdf {
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         send.clipData = ClipData.newRawUri("Vaada Receipt", uri)
         context.startActivity(
-            Intent.createChooser(send, "Share the Vaada Receipt").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION),
+            Intent.createChooser(send, tr("Share the Vaada Receipt")).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION),
         )
     }
 }

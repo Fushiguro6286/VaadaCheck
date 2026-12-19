@@ -1,11 +1,30 @@
 package com.luffy.vaadacheck.listen
 
 import android.content.Context
+import android.content.Intent
 import android.os.Handler
 import android.os.Looper
+import android.provider.Settings
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
+import com.luffy.vaadacheck.core.Lang
+import com.luffy.vaadacheck.core.Language
 import java.util.Locale
+
+/** Picks the voice for [lang]. False when it is not on the phone: Android says "available" even for a voice still to be downloaded. */
+fun TextToSpeech.speakIn(lang: Lang): Boolean {
+    if (lang == Lang.EN) return setLanguage(Locale.forLanguageTag(lang.tag)) >= 0 || setLanguage(Locale.ENGLISH) >= 0
+    if (setLanguage(Locale.forLanguageTag(lang.tag)) < 0) return false
+    val v = voice ?: return false
+    return !v.isNetworkConnectionRequired && TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED !in v.features.orEmpty()
+}
+
+/** Android's own screen for downloading voices. */
+fun Context.openVoiceDownload() {
+    runCatching { startActivity(Intent(TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA)) }
+        .recoverCatching { startActivity(Intent("com.android.settings.TTS_SETTINGS")) }
+        .onFailure { startActivity(Intent(Settings.ACTION_SETTINGS)) }
+}
 
 /**
  * Android text-to-speech for the spoken reply (spec section 19). Sentences are queued, so two
@@ -18,8 +37,7 @@ class Speaker(context: Context, private val onSpeaking: (Boolean) -> Unit) {
     private var pending = 0
 
     private val tts: TextToSpeech = TextToSpeech(context.applicationContext) { status ->
-        ready = status == TextToSpeech.SUCCESS &&
-            (tts.setLanguage(Locale.forLanguageTag("en-IN")) >= 0 || tts.setLanguage(Locale.ENGLISH) >= 0)
+        ready = status == TextToSpeech.SUCCESS
     }.apply {
         setOnUtteranceProgressListener(object : UtteranceProgressListener() {
             override fun onStart(utteranceId: String?) {}
@@ -35,9 +53,9 @@ class Speaker(context: Context, private val onSpeaking: (Boolean) -> Unit) {
         }
     }
 
-    /** Main thread only. Does nothing if the phone has no voice. */
+    /** Main thread only. Stays silent if the phone has no voice for the chosen language: the words are on the screen. */
     fun say(text: String) {
-        if (!ready) return
+        if (!ready || !tts.speakIn(Language.current)) return
         if (pending == 0) onSpeaking(true)
         pending++
         if (tts.speak(text, TextToSpeech.QUEUE_ADD, null, "reply$pending") != TextToSpeech.SUCCESS) {

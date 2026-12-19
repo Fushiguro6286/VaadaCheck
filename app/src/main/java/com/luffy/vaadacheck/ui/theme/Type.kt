@@ -1,9 +1,9 @@
 package com.luffy.vaadacheck.ui.theme
 
 import android.content.Context
+import android.graphics.Typeface as PlatformTypeface
 import android.graphics.fonts.Font
 import android.graphics.fonts.FontFamily as PlatformFontFamily
-import android.graphics.Typeface as PlatformTypeface
 import androidx.compose.material3.Typography
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -16,8 +16,8 @@ import androidx.compose.ui.unit.sp
 import com.luffy.vaadacheck.R
 
 /**
- * Anek Latin first, Anek Devanagari for Hindi letters and digits.
- * Compose can't chain two font files by script, so we build one platform Typeface with a
+ * Anek Latin first, then Anek Devanagari (Hindi, Marathi), Bangla and Kannada for their letters.
+ * Compose can't chain font files by script, so we build one platform Typeface with a
  * custom fallback (API 29+) for each weight/width we use.
  */
 private fun anek(context: Context, weight: Int, width: Int): FontFamily = FontFamily(Typeface(anekTypeface(context, weight, width)))
@@ -32,6 +32,8 @@ fun anekTypeface(context: Context, weight: Int, width: Int): PlatformTypeface {
     ).build()
     return PlatformTypeface.CustomFallbackBuilder(family(R.font.anek_latin))
         .addCustomFallback(family(R.font.anek_devanagari))
+        .addCustomFallback(family(R.font.anek_bangla))
+        .addCustomFallback(family(R.font.anek_kannada))
         .build()
 }
 

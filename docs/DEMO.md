@@ -10,7 +10,9 @@ Do these once, while the phone is still online:
 - [ ] Do one full practice run, so the microphone permission is already given. A permission popup in the middle of the demo wastes time.
 - [ ] Phone vibration is on (not silent with vibration off). Volume up.
 - [ ] Text size and display size at normal, screen rotation locked to upright.
+- [ ] **Do not disturb** is on, with vibration still allowed (check it in the practice run). A notification on top of the app spoils the film.
 - [ ] Screen timeout of at least 2 minutes, battery above 30%.
+- [ ] The app is in **English** (the button on Home says अ/A English).
 - [ ] Turn on **airplane mode**, and check that Wi-Fi is off too. Keep the airplane icon visible when you film.
 - [ ] Open the app fresh: swipe it away from recent apps, then open it. It starts on Home.
 
@@ -28,6 +30,10 @@ Gemma does not need to be on. The demo promises are caught by the fixed rules in
 | 1:10 | The judge taps **I don't confirm**. | | The red button is ticked. |
 | 1:15 | Tap **Share PDF**. Pick an app. | "This receipt goes to her son, before she signs." | The share sheet with `vaada-receipt.pdf`. |
 | 1:25 | Press Back until the paper screen ("This is NOT an FD"), then tap **Delete everything**. | "And everything is gone from the phone." | Home. |
+
+## If a judge asks about languages (20 seconds, not part of the 90)
+
+Home, tap **अ/A**, tap **हिन्दी** (or any other), then **Try a sample**. The same answer comes in that language, and the paper's own line stays as it is printed. In airplane mode, use Hindi for speech: Bengali, Kannada and Marathi speech need the internet on this phone. Afterwards set the language back to English.
 
 ## If something goes wrong
 

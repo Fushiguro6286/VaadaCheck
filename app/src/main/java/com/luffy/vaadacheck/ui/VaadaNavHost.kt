@@ -24,6 +24,7 @@ object Routes {
     const val REAL_RETURN = "real-return"
     const val RECEIPT = "receipt"
     const val DIAGNOSTICS = "diagnostics"
+    const val LANGUAGE = "language"
 }
 
 @Composable
@@ -62,8 +63,16 @@ fun VaadaNavHost(session: SessionViewModel = viewModel()) {
                 onScan = startScan,
                 onListen = { nav.navigate(Routes.CONSENT) },
                 onSample = { nav.navigate(Routes.SAMPLE) },
+                onLanguage = { nav.navigate(Routes.LANGUAGE) },
                 onDiagnostics = { nav.navigate(Routes.DIAGNOSTICS) },
             )
+        }
+        // Every other screen is built again when it opens, so it always shows the language chosen here.
+        composable(Routes.LANGUAGE) {
+            LanguageScreen(onPick = {
+                session.setLanguage(it)
+                nav.popBackStack(Routes.HOME, inclusive = false)
+            })
         }
         composable(Routes.DIAGNOSTICS) { DiagnosticsScreen(session) }
         composable(Routes.SAMPLE) {

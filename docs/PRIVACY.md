@@ -5,9 +5,9 @@ We ask people to trust us with their money papers and their conversations. So pr
 ## The short version
 
 - The paper and the conversation are read **on your phone**. The app has no server and no account.
-- What the app learns is kept in memory only. **Delete everything** clears it, and so does closing the app. The one file it writes, the Vaada Receipt, is removed by Delete everything too.
-- The app never records sound. It only turns speech into words, on the phone.
-- The app works fully in airplane mode.
+- What the app learns is kept in memory only. **Delete everything** clears it, and so does closing the app. The receipt file it writes, the Vaada Receipt, is removed by Delete everything too.
+- The app never records sound. It only turns speech into words, on the phone unless you agree to online speech.
+- The app works fully in airplane mode, with Hindi and English speech. Speech in some other languages may need the internet: see below.
 
 ## The paper
 
@@ -19,8 +19,8 @@ We ask people to trust us with their money papers and their conversations. So pr
 ## The conversation
 
 - The microphone is used only on the Listen screen, and only after the salesperson agrees on the consent screen. The app asks again in every new session.
-- Speech becomes text with Android's **on-device** speech recognizer. A badge always shows **On this phone**.
-- If a phone has no on-device speech, the app asks you separately before it uses Google's online recognizer. Then the badge says **Online**. It never switches to online on its own.
+- Speech becomes text with Android's **on-device** speech recognizer. The badge then shows **On this phone**.
+- If the phone cannot turn your language into text by itself, the app asks you separately before it uses Google's online recognizer. On our test phone this is so for Bengali, Kannada and Marathi. If you agree, the sound goes to Google and the badge says **Online**. It never switches to online on its own, and it asks again each time. You can also choose to listen in Hindi on the phone, or type.
 - No audio is ever saved. The microphone stops when you leave Listen, tap Stop, or the app goes to the background.
 - If a promise was heard wrongly, you can remove it.
 - **I'm asking** works the same way: your question becomes text on the phone, and fixed rules look for the matching line on the paper. Nothing is sent anywhere.
@@ -44,6 +44,7 @@ We ask people to trust us with their money papers and their conversations. So pr
 | Words of the paper, heard promises, your questions, captions | Memory only | Until Delete everything or the app closes |
 | Page images | The app's private folder | Deleted right after reading |
 | Vaada Receipt PDF | The app's private folder | Until the next receipt or Delete everything |
+| The language you chose for the app | The app's private settings | Until you uninstall the app. It says nothing about your paper or talk, so Delete everything leaves it. |
 | Gemma model file (only if you add it) | The app's private folder | Until you uninstall the app |
 
 ## Permissions

@@ -22,30 +22,32 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import com.luffy.vaadacheck.core.DocumentFacts
+import com.luffy.vaadacheck.core.Language
+import com.luffy.vaadacheck.core.QUESTIONS
 import com.luffy.vaadacheck.core.QuestionAnswerer
+import com.luffy.vaadacheck.core.tr
+import com.luffy.vaadacheck.listen.openVoiceDownload
+import com.luffy.vaadacheck.listen.speakIn
 import com.luffy.vaadacheck.ui.theme.RuleLine
-import java.util.Locale
 
 /** Spec section 8, screen 6. Answered by the same rules as the customer's own questions. */
-private val QUESTIONS = listOf(
-    "Is this an FD or insurance?",
-    "For how many years must I pay?",
-    "What do I get back if I stop after two years?",
-)
-
 @Composable
 fun QuestionsScreen(facts: DocumentFacts?) {
     val context = LocalContext.current
     var ready by remember { mutableStateOf<Boolean?>(null) } // null: still starting
     var speaking by remember { mutableStateOf(false) }
     val tts = remember { mutableStateOf<TextToSpeech?>(null) }
+    // Back from downloading the voice: look again.
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { if (ready == false) ready = tts.value?.speakIn(Language.current) == true }
     DisposableEffect(Unit) {
         var engine: TextToSpeech? = null
         engine = TextToSpeech(context) { status ->
             val e = engine
             ready = status == TextToSpeech.SUCCESS && e != null &&
-                (e.setLanguage(Locale.forLanguageTag("en-IN")) >= 0 || e.setLanguage(Locale.ENGLISH) >= 0)
+                e.speakIn(Language.current)
         }.apply {
             setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                 override fun onStart(utteranceId: String?) { speaking = true }
@@ -61,26 +63,32 @@ fun QuestionsScreen(facts: DocumentFacts?) {
         }
     }
 
-    val qa = QUESTIONS.map { it to QuestionAnswerer.answer(it, facts) }
+    val qa = QUESTIONS.map { tr(it) to QuestionAnswerer.answer(it, facts) }
     FormPage(bottom = {
         when {
-            speaking -> MainButton("Stop reading") { tts.value?.stop() }
-            ready == false -> Text("Read aloud is not available on this phone.", style = MaterialTheme.typography.bodyLarge)
+            speaking -> MainButton(tr("Stop reading")) { tts.value?.stop() }
+            ready == false -> {
+                Text(
+                    tr("The {0} voice is not on this phone. Download it once while you have internet.", Language.current.ownName),
+                    style = MaterialTheme.typography.bodyLarge,
+                )
+                MainButton(tr("Get the voice")) { context.openVoiceDownload() }
+            }
             // No button until the voice is ready, so a tap is never lost.
-            ready == null -> Text("Getting Read aloud ready.", style = MaterialTheme.typography.bodyLarge)
-            else -> MainButton("Read aloud") {
+            ready == null -> Text(tr("Getting Read aloud ready."), style = MaterialTheme.typography.bodyLarge)
+            else -> MainButton(tr("Read aloud")) {
                 // The question, then the answer in words. The quoted paper lines are on screen.
                 val text = qa.mapIndexed { i, (q, a) ->
-                    "Question ${i + 1}. $q ${a.words} ${a.line?.text?.takeIf { a.words == QuestionAnswerer.PAPER_SAYS } ?: ""}"
+                    tr("Question {0}. {1} {2}", i + 1, q, a.words) + " " + (a.line?.text?.takeIf { a.words == QuestionAnswerer.PAPER_SAYS } ?: "")
                 }.joinToString(" ")
                 tts.value?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "questions")
             }
         }
     }) {
-        Text("Ask before you sign", style = MaterialTheme.typography.headlineLarge, modifier = Modifier.semantics { heading() })
+        Text(tr("Ask before you sign"), style = MaterialTheme.typography.headlineLarge, modifier = Modifier.semantics { heading() })
         Spacer(Modifier.height(16.dp))
         Text(
-            "Ask the salesperson these questions. Under each one is what the paper says.",
+            tr("Ask the salesperson these questions. Under each one is what the paper says."),
             style = MaterialTheme.typography.bodyLarge,
         )
         qa.forEach { (question, answer) ->

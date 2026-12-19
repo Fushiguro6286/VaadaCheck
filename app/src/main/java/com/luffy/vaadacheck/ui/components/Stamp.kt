@@ -10,11 +10,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -45,7 +45,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.luffy.vaadacheck.core.Lang
+import com.luffy.vaadacheck.core.Language
 import com.luffy.vaadacheck.core.Status
+import com.luffy.vaadacheck.core.word
 import com.luffy.vaadacheck.ui.theme.Contradicted
 import com.luffy.vaadacheck.ui.theme.LocalAnekFonts
 import com.luffy.vaadacheck.ui.theme.NotFound
@@ -56,12 +59,10 @@ import com.luffy.vaadacheck.ui.theme.Written
 enum class StampIcon { CHECK, QUESTION, CROSS }
 
 /** Word + icon + colour for each status: never colour alone (spec section 8). */
-data class StatusLook(val word: String, val spoken: String, val icon: StampIcon, val color: Color)
-
-fun Status.look(): StatusLook = when (this) {
-    Status.WRITTEN -> StatusLook("WRITTEN", "Written", StampIcon.CHECK, Written)
-    Status.NOT_FOUND -> StatusLook("NOT FOUND", "Not found", StampIcon.QUESTION, NotFound)
-    Status.CONTRADICTED -> StatusLook("CONTRADICTED", "Contradicted", StampIcon.CROSS, Contradicted)
+private fun Status.look(): Pair<StampIcon, Color> = when (this) {
+    Status.WRITTEN -> StampIcon.CHECK to Written
+    Status.NOT_FOUND -> StampIcon.QUESTION to NotFound
+    Status.CONTRADICTED -> StampIcon.CROSS to Contradicted
 }
 
 /** True when the user turned on "Remove animations" (it sets the animator scale to 0). */
@@ -75,8 +76,8 @@ fun rememberReduceMotion(): Boolean {
 
 @Composable
 fun StatusStamp(status: Status, modifier: Modifier = Modifier, tilt: Float = -4f, onLanded: () -> Unit = {}) {
-    val look = status.look()
-    Stamp(look.word, look.color, modifier, look.icon, tilt, look.spoken, onLanded)
+    val (icon, color) = status.look()
+    Stamp(status.word().uppercase(), color, modifier, icon, tilt, status.word(), onLanded)
 }
 
 /**
@@ -108,8 +109,9 @@ fun Stamp(
     val style = TextStyle(
         fontFamily = LocalAnekFonts.current.heavyCondensed,
         fontSize = fontSize,
-        lineHeight = fontSize * 1.05f,
-        letterSpacing = 1.5.sp,
+        // Indian scripts have signs above and below the letters, and a top line that must not be pulled apart.
+        lineHeight = fontSize * if (Language.current == Lang.EN) 1.05f else 1.3f,
+        letterSpacing = if (Language.current == Lang.EN) 1.5.sp else 0.sp,
         fontSynthesis = FontSynthesis.None,
         color = color,
         textAlign = TextAlign.Center,

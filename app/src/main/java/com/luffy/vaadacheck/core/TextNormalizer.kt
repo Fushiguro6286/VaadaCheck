@@ -28,17 +28,35 @@ object TextNormalizer {
             "चौदह", "पंद्रह", "सोलह", "सत्रह", "अठारह", "उन्नीस", "बीस",
         ).forEachIndexed { i, w -> put(w, i + 1) }
         put("छः", 6); put("छे", 6); put("पन्द्रह", 15)
+        // Marathi. "तेरा" (13) is left out: in Hindi it means "yours".
+        mapOf(
+            "दोन" to 2, "पाच" to 5, "सहा" to 6, "नऊ" to 9, "दहा" to 10, "अकरा" to 11, "बारा" to 12, "चौदा" to 14,
+            "पंधरा" to 15, "सोळा" to 16, "सतरा" to 17, "अठरा" to 18, "एकोणीस" to 19, "वीस" to 20,
+        ).forEach { (w, v) -> put(w, v) }
+        // Bengali. "নয়" (9) is left out: it also means "not".
+        mapOf(
+            "এক" to 1, "দুই" to 2, "তিন" to 3, "চার" to 4, "পাঁচ" to 5, "ছয়" to 6, "সাত" to 7, "আট" to 8, "দশ" to 10,
+            "এগারো" to 11, "বারো" to 12, "তেরো" to 13, "চৌদ্দ" to 14, "পনেরো" to 15, "ষোলো" to 16, "সতেরো" to 17,
+            "আঠারো" to 18, "উনিশ" to 19, "কুড়ি" to 20, "বিশ" to 20,
+        ).forEach { (w, v) -> put(clean(w), v) }
+        listOf(
+            "ಒಂದು", "ಎರಡು", "ಮೂರು", "ನಾಲ್ಕು", "ಐದು", "ಆರು", "ಏಳು", "ಎಂಟು", "ಒಂಬತ್ತು", "ಹತ್ತು", "ಹನ್ನೊಂದು", "ಹನ್ನೆರಡು",
+            "ಹದಿಮೂರು", "ಹದಿನಾಲ್ಕು", "ಹದಿನೈದು", "ಹದಿನಾರು", "ಹದಿನೇಳು", "ಹದಿನೆಂಟು", "ಹತ್ತೊಂಬತ್ತು", "ಇಪ್ಪತ್ತು",
+        ).forEachIndexed { i, w -> put(clean(w), i + 1) }
     }
 
     private val word = Regex("[\\p{L}\\p{M}]+")
     private val doAsTwo = Regex("(?<![a-z])do (?=(saal|sal|baar|bar|years?|%|lakh)(?![a-z]))")
-    private val percentWords = Regex("(?<![a-z])(per ?cent|pct)(?![a-z])|परसेंट|पर्सेंट|परसेन्ट|प्रतिशत")
+    private val percentWords = Regex("(?<![a-z])(per ?cent|pct)(?![a-z])|परसेंट|पर्सेंट|परसेन्ट|प्रतिशत|टक्के|" +
+        "শতাংশ|পার্সেন্ট|পারসেন্ট|ಪರ್ಸೆಂಟ್|ಪ್ರತಿಶತ")
+    /** Kannada says it the other way round: "ಶೇಕಡಾ 12". */
+    private val percentBefore = Regex("(ಶೇಕಡಾ|ಶೇಕಡ|ಶೇ\\.?) ?(\\d+(?:\\.\\d+)?)")
     private val spaceBeforePercent = Regex("(\\d) +%")
 
-    /** Devanagari spelling clean-up: drop nukta (ज़ -> ज), chandrabindu -> anusvara, no zero-width joiners. */
+    /** Spelling clean-up: drop the Devanagari and Bengali nukta (ज़ -> ज), chandrabindu -> anusvara, no zero-width joiners. */
     fun clean(s: String): String {
         val d = Normalizer.normalize(s, Normalizer.Form.NFD)
-            .replace("़", "")
+            .replace("\u093C", "").replace("\u09BC", "")
             .replace('ँ', 'ं')
             .replace("‌", "").replace("‍", "")
         return Normalizer.normalize(d, Normalizer.Form.NFC)
@@ -47,12 +65,13 @@ object TextNormalizer {
     fun normalize(text: String): String {
         var s = clean(text).lowercase()
         s = buildString(s.length) {
-            for (c in s) append(if (c in '०'..'९') '0' + (c - '०') else c)
+            for (c in s) append(c.digitToIntOrNull()?.let { '0' + it } ?: c) // digits of every script
         }
         s = s.replace(Regex("\\s+"), " ").trim()
         s = doAsTwo.replace(s, "2 ")
         s = word.replace(s) { m -> numberWords[m.value]?.toString() ?: m.value }
         s = percentWords.replace(s, "%")
+        s = percentBefore.replace(s, "$2%")
         s = spaceBeforePercent.replace(s, "$1%")
         return s
     }
@@ -60,7 +79,7 @@ object TextNormalizer {
     // Currency mark, then a number (Indian commas or plain/decimal), then an optional lakh/crore unit.
     private val amount = Regex(
         "(₹|(?<![a-z])rs\\.?|(?<![a-z])inr|रु\\.?|रुपये)?\\s*(\\d{1,3}(?:,\\d{2,3})+|\\d+(?:\\.\\d+)?)\\s*" +
-            "(lakhs?|lacs?|crores?|cr(?![a-z])|लाख|करोड)?",
+            "(lakhs?|lacs?|crores?|cr(?![a-z])|लाख|करोड|कोटी)?",
     )
 
     /**

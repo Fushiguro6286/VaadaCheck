@@ -9,12 +9,14 @@ Team Luffy, iQOO Builders Cup Round 2, FinTech and Commerce track.
 ## What it does
 
 1. **Scan.** The camera reads the form. The app says FD, insurance or not sure, and shows the page and the line it found.
-2. **Listen.** With the salesperson's consent, it shows live captions and finds promises in Hindi, English and Hinglish.
+2. **Listen.** With the salesperson's consent, it shows live captions and finds promises in Hindi, English, Hinglish, Bengali, Kannada and Marathi. Tap **I'm asking** and ask your own question: the app shows the line on the paper that answers it, or says it is not there.
 3. **Check.** Each promise is stamped **Written**, **Not found** or **Contradicted**, with the line from the paper. The phone vibrates on Contradicted.
 4. **Understand.** It works out the real yearly return from the paper's own numbers, and gives three questions to ask.
 5. **Share.** It makes a PDF "Vaada Receipt" that the salesperson confirms or refuses, to send to a family member.
 
-Everything runs on the phone and works in airplane mode. Fixed rules decide every stamp. AI (Gemma, optional) can only suggest a promise. When the app is unsure it says "Not found", never "Written".
+The screens are in English, Hindi, Bengali, Kannada and Marathi: tap **अ/A** on Home.
+
+Everything runs on the phone and works in airplane mode with Hindi and English speech. Bengali, Kannada and Marathi speech need Google's online recognizer on phones that have no on-device pack for them; the app asks first. Fixed rules decide every stamp. AI (Gemma, optional) can only suggest a promise. When the app is unsure it says "Not found", never "Written".
 
 ## Build
 
@@ -25,8 +27,8 @@ You need Android Studio (it brings the Android SDK and a JDK) and an Android pho
    ```sh
    export ANDROID_HOME="$LOCALAPPDATA/Android/Sdk"   # Git Bash on Windows; use your own SDK path elsewhere
    ./gradlew :app:assembleDebug           # app/build/outputs/apk/debug/app-debug.apk
-   ./gradlew :app:testDebugUnitTest       # 115 unit tests for the rules in core/
-   ./gradlew :app:assembleRelease         # arm64 phones only, about 67 MB
+   ./gradlew :app:testDebugUnitTest       # 142 unit tests, most of them for the rules in core/
+   ./gradlew :app:assembleRelease         # arm64 phones only, about 69 MB
    ```
 3. Install on a connected phone: `adb install -r app/build/outputs/apk/debug/app-debug.apk`.
 
@@ -94,6 +96,9 @@ The full specification is [VAADACHECK_SPEC.md](VAADACHECK_SPEC.md).
 
 ## Limits we know about
 
+- Papers can be in English, Hindi or Marathi. ML Kit cannot read printed Bengali or Kannada.
+- The Hindi, Bengali, Kannada and Marathi texts were written with AI help and are **not yet checked by native speakers**. They are side by side in `core/Translations.kt` to make that easy. Diagnostics is in English only.
+- Bengali, Kannada and Marathi speech and the Marathi paper rules were tested with typed sentences and made-up papers only.
 - Speech patterns were tuned on our own test sentences. Real salespeople will use other words.
 - Tested on one phone (vivo T4x). With Gemma on, the app used about 1.4 GB of memory.
-- The sample papers are invented. The app has not been tried on many real bank forms yet.
+- The sample papers are invented. The app was also tried on 8 public bank and insurance papers ([results](docs/REAL_PAPERS.md)), not on filled-in forms from real customers.

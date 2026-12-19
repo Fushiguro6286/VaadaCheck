@@ -1,5 +1,8 @@
 package com.luffy.vaadacheck.ui
 
+import android.content.Context
+import com.luffy.vaadacheck.core.Language
+import com.luffy.vaadacheck.core.Lang
 import android.content.ComponentCallbacks2
 import android.content.res.Configuration
 import android.os.Debug
@@ -97,8 +100,16 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
     private val tracker = PromiseTracker()
     private val heard = MutableStateFlow(tracker.heard)
 
+    /** Remembered between openings: the only thing the app keeps. First time: the phone's language if it is one of the five. */
+    private val choices = app.getSharedPreferences("choices", Context.MODE_PRIVATE)
+    private val language = MutableStateFlow(
+        choices.getString(LANGUAGE, null)?.let { saved -> Lang.entries.firstOrNull { it.name == saved } }
+            ?: Lang.entries.firstOrNull { it.tag.startsWith(Locale.getDefault().language + "-") }
+            ?: Lang.EN,
+    ).also { Language.current = it.value }
+
     /** Every heard promise checked against the current paper, newest first. Scanning later re-checks them. */
-    val promises: StateFlow<List<CheckedPromise>> = combine(_doc, heard) { doc, list ->
+    val promises: StateFlow<List<CheckedPromise>> = combine(_doc, heard, language) { doc, list, _ ->
         val facts = (doc as? DocState.Ready)?.facts
         list.map { CheckedPromise(it.id, PromiseChecker.check(it.promise, facts), it.byAi) }
     }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
@@ -106,7 +117,7 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
     private val asked = MutableStateFlow<List<AnsweredQuestion>>(emptyList())
 
     /** The customer's questions, newest first. Scanning a paper later answers them again. */
-    val questions: StateFlow<List<AnsweredQuestion>> = combine(_doc, asked) { doc, list ->
+    val questions: StateFlow<List<AnsweredQuestion>> = combine(_doc, asked, language) { doc, list, _ ->
         list.map { it.copy(answer = answerTo(it.question, doc)) }
     }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
@@ -119,6 +130,27 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
 
     private val speech = SpeechListener(app, ::onHeard) { speechStartedAt = SystemClock.elapsedRealtime() }
     val hearState: StateFlow<HearState> = speech.state
+
+    /** What the microphone listens for: the chosen language, or Hindi when the user asked for that. */
+    private val _speechTag = MutableStateFlow(language.value.speechTag)
+    val speechTag: StateFlow<String> = _speechTag.asStateFlow()
+
+    fun setLanguage(lang: Lang) {
+        Language.current = lang
+        language.value = lang
+        choices.edit().putString(LANGUAGE, lang.name).apply()
+        listenFor(lang.speechTag)
+    }
+
+    fun listenInHindi() {
+        listenFor(SpeechListener.HINDI)
+        speech.start()
+    }
+
+    private fun listenFor(tag: String) {
+        _speechTag.value = tag
+        speech.language = tag
+    }
 
     /** Reads each contradiction aloud; the microphone pauses meanwhile so it never hears the app. */
     private val speaker = Speaker(app) {
@@ -157,6 +189,7 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
     init {
         DocumentScanner.prepare(app)
         app.registerComponentCallbacks(lowMemory)
+        speech.language = language.value.speechTag
     }
 
     fun setGemma(on: Boolean) {
@@ -206,10 +239,10 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
     }
     fun useOnlineSpeech() = speech.useOnline()
     @RequiresApi(33)
-    fun downloadHindi() = speech.downloadHindi()
+    fun downloadSpeech() = speech.downloadLanguage()
 
     @RequiresApi(33)
-    fun checkHindiAgain() = speech.checkHindi()
+    fun checkSpeechAgain() = speech.checkLanguage()
 
     /** Typed by the user in a noisy place: checked exactly like speech. */
     fun typed(text: String) {
@@ -319,7 +352,7 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
     suspend fun writeReceipt(): File? {
         val facts = (_doc.value as? DocState.Ready)?.facts
         val items = promises.value.map { ReceiptItem(it.result, _confirmations.value[it.id], it.byAi) }
-        val madeOn = LocalDateTime.now().format(DateTimeFormatter.ofPattern("d MMM yyyy 'at' h:mm a", Locale.ENGLISH))
+        val madeOn = LocalDateTime.now().format(DateTimeFormatter.ofPattern(if (language.value == Lang.EN) "d MMM yyyy 'at' h:mm a" else "dd-MM-yyyy, HH:mm", Locale.ENGLISH))
         return withContext(Dispatchers.IO) {
             runCatching { ReceiptPdf.write(getApplication(), ReceiptContent.build(madeOn, facts, items)) }
                 .onFailure { Log.w(TAG, "Receipt failed: ${it.javaClass.simpleName}") }
@@ -424,5 +457,6 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
 
     private companion object {
         const val TAG = "VaadaCheck"
+        const val LANGUAGE = "language"
     }
 }

@@ -13,7 +13,7 @@ Every library, font, model and AI tool used, with its licence. Update when somet
 | ML Kit Document Scanner (`play-services-mlkit-document-scanner`) | 16.0.0 | Google ML Kit Terms of Service |
 | ML Kit Text Recognition v2, Latin and Devanagari, bundled models (`text-recognition`, `text-recognition-devanagari`) | 16.0.1 | Google ML Kit Terms of Service |
 | Microsoft Edge (headless), used only on the computer to print the sample PDFs | system | not shipped |
-| Anek Latin, Anek Devanagari fonts (EkType, github.com/EkType/Anek), from github.com/google/fonts | variable, wdth + wght | SIL Open Font License 1.1 (copy in `app/src/main/assets/licenses/OFL-Anek.txt`) |
+| Anek Latin, Anek Devanagari, Anek Bangla, Anek Kannada fonts (EkType, github.com/EkType/Anek), from github.com/google/fonts | variable, wdth + wght | SIL Open Font License 1.1 (copy in `app/src/main/assets/licenses/OFL-Anek.txt`) |
 | Android platform: TextToSpeech (Read aloud), PdfDocument (receipt), AndroidX Core FileProvider (sharing) | part of Android / AndroidX Core | Apache 2.0 |
 | pypdf, used only on the computer to read back the receipt text in tests | installed | BSD 3-Clause, not shipped |
 | Gradle | 9.5.0 | Apache 2.0 |
@@ -24,4 +24,4 @@ Every library, font, model and AI tool used, with its licence. Update when somet
 | Python, used only on the computer to make the sample PDFs (`samples/make_samples.py`) | 3.13 | PSF License, not shipped |
 
 ## AI tools
-- Claude Code (Anthropic), used to write code, tests and documents. Every change is built and tested before it is called done.
+- Claude Code (Anthropic), used to write code, tests, documents and the Hindi, Bengali, Kannada and Marathi texts of the app (not yet checked by native speakers). Every change is built and tested before it is called done.

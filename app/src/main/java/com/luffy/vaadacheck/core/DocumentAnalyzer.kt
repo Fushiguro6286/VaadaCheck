@@ -8,20 +8,20 @@ object DocumentAnalyzer {
 
     private val INSURANCE_WORDS = listOf(
         "insurance", "premium", "policy", "policyholder", "sum assured", "life assured", "irdai", "uin", "ulip",
-        "बीमा", "प्रीमियम", "बीमित राशि",
+        "बीमा", "प्रीमियम", "बीमित राशि", "विमा", "विमाधारक", "पॉलिसी",
     )
     private val FD_WORDS = listOf(
         "fixed deposit", "term deposit", "deposit receipt", "rate of interest", "dicgc", "premature withdrawal",
-        "सावधि जमा", "फिक्स्ड डिपॉज़िट",
+        "सावधि जमा", "फिक्स्ड डिपॉज़िट", "मुदत ठेव", "फिक्स्ड डिपॉझिट", "ठेव पावती", "व्याज दर", "व्याजदर",
     )
     /** Words that make a readable proof line for the Verdict screen. */
-    private val STRONG = setOf("insurance", "बीमा", "fixed deposit", "term deposit", "सावधि जमा", "फिक्स्ड डिपॉज़िट")
+    private val STRONG = setOf("insurance", "बीमा", "विमा", "मुदत ठेव", "fixed deposit", "term deposit", "सावधि जमा", "फिक्स्ड डिपॉज़िट")
     private const val NOT_FD = "not a fixed deposit"
 
     // "This is not a fixed deposit" is evidence for insurance, not for FD.
     private val notFd = Regex(
         "not (a |an )?(fd|fixed deposit|bank deposit|term deposit|deposit)(?![a-z])|not (covered|insured) (by|under) dicgc|" +
-            "(एफडी|सावधि जमा|फिक्स्ड डिपॉजिट|जमा) नहीं",
+            "(एफडी|सावधि जमा|फिक्स्ड डिपॉजिट|जमा) नहीं|(एफडी|ठेव) नाही",
     )
 
     private fun phrase(w: String): Regex {
@@ -37,26 +37,28 @@ object DocumentAnalyzer {
 
     private val payTermKw = Regex(
         "premium payment term|premium paying term|payment term|paying term|(?<![a-z])ppt(?![a-z])|pay (the )?premiums?|" +
-            "प्रीमियम भुगतान|भुगतान अवधि",
+            "प्रीमियम भुगतान|भुगतान अवधि|(हप्ता|हप्ते|प्रीमियम) (भरण्याचा|भरणा) कालावधी",
     )
-    private val policyTermKw = Regex("policy term|term of the policy|policy period|पॉलिसी अवधि|पालिसी अवधि")
+    private val policyTermKw = Regex("policy term|term of the policy|policy period|पॉलिसी अवधि|पालिसी अवधि|पॉलिसी(चा)? कालावधी|पॉलिसी(ची)? मुदत")
     private val yearlyKw = Regex(
-        "annual premium|yearly premium|annuali[sz]ed premium|premium per (year|annum)|वार्षिक प्रीमियम|सालाना प्रीमियम",
+        "annual premium|yearly premium|annuali[sz]ed premium|premium per (year|annum)|वार्षिक प्रीमियम|सालाना प्रीमियम|" +
+            "वार्षिक (विमा )?हप्ता",
     )
-    private val maturityKw = Regex("maturity|परिपक्वता")
-    private val rateKw = Regex("guaranteed|guarantee|assured|गारंटीड|गारंटी|सुनिश्चित|rate of interest|interest rate|ब्याज")
-    private val rateExclude = Regex("penalty|withdraw|loan|जुर्मान|निकासी|ऋण")
+    private val maturityKw = Regex("maturity|परिपक्वता|मुदतपूर्ती")
+    private val rateKw = Regex("guaranteed|guarantee|assured|गारंटीड|गारंटी|सुनिश्चित|rate of interest|interest rate|ब्याज|व्याज|हमी")
+    private val rateExclude = Regex("penalty|withdraw|loan|जुर्मान|निकासी|ऋण|दंड|मुदतपूर्व|कर्ज")
     val notGuaranteedRe = Regex(
         "not (be )?guaranteed|non[- ]?guaranteed|not assured|no guarantee|गारंटी नहीं|गारंटीड नहीं|सुनिश्चित नहीं|" +
-            "market risk|बाजार जोखिम",
+            "market risk|बाजार जोखिम|हमी[\\p{L}\\p{M} ]{0,20}नाही|बाजारातील जोखीम|बाजार जोखीम",
     )
     private val freeRe = Regex(
         "no penalty|without (any )?penalty|nil penalty|penalty[- ]free|no lock[- ]?in|withdraw (at )?any ?time|" +
-            "free withdrawal|बिना (किसी )?जुर्मान|कोई जुर्माना नहीं|कभी भी निकाल",
+            "free withdrawal|बिना (किसी )?जुर्मान|कोई जुर्माना नहीं|कभी भी निकाल|" +
+            "दंडाशिवाय|दंड [\\p{L}\\p{M} ]{0,20}नाही|दंड नाही|(कधीही|केव्हाही) (पैसे )?काढ",
     )
     private val lockRe = Regex(
         "lock[- ]?in|surrender|discontinu|withdrawal (is )?not allowed|cannot withdraw|can not withdraw|" +
-            "not permitted|लॉक[- ]?इन|सरेंडर|जुर्मान|दंड",
+            "not permitted|लॉक[- ]?इन|सरेंडर|जुर्मान|दंड|समर्पण|काढता येणार नाही|काढता येत नाही",
     )
     // "Penalty" alone also appears in tax and late-payment clauses: count it only with a rate or an early-exit word.
     private val exitPenaltyRe = Regex("(?<![a-z])penalty(?![a-z])")
@@ -64,7 +66,8 @@ object DocumentAnalyzer {
     private val paperHandedInRe = Regex("surrender\\w*.{0,40}(certificate|receipt|advice|passbook)|(certificate|receipt|advice|passbook).{0,40}surrender")
     private val exitWordsRe = Regex("\\d\\s*%|premature|withdraw|closure|clos(e|ing) (the )?(deposit|account)|encash|break")
     private val lifeRe = Regex(
-        "life cover|sum assured|death benefit|life insurance cover|risk cover|जीवन बीमा|बीमित राशि|मृत्यु लाभ|लाइफ कवर",
+        "life cover|sum assured|death benefit|life insurance cover|risk cover|जीवन बीमा|बीमित राशि|मृत्यु लाभ|लाइफ कवर|" +
+            "जीवन विमा|आयुर्विमा|विमा रक्कम|मृत्यू लाभ",
     )
 
     private class Line(val src: DocLine, val n: String)
@@ -134,7 +137,8 @@ object DocumentAnalyzer {
     }
 
     /** A limit ("at least five years", "up to 10 years") is a rule for all policies, not this policy's term. */
-    private val limitRe = Regex("at least|minimum|(?<![a-z])min\\.|maximum|(?<![a-z])max\\.|up ?to|not (exceed|more than|less than)")
+    private val limitRe = Regex("at least|minimum|(?<![a-z])min\\.|maximum|(?<![a-z])max\\.|up ?to|not (exceed|more than|less than)|" +
+        "कम से कम|न्यूनतम|अधिकतम|किमान|कमीत कमी|कमाल|जास्तीत जास्त")
 
     private fun firstYears(s: String): Int? {
         val m = years.find(s) ?: return null

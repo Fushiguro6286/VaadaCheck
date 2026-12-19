@@ -22,21 +22,27 @@ def nodes():
              list(map(int, re.findall(r"\d+", n.get("bounds"))))) for n in root.iter("node")]
 
 
-def find(text, cls=None):
-    for t, c, b in nodes():
+def find(text, cls=None, on_screen=None):
+    for t, c, b in on_screen or nodes():
         if (text in t) and (cls is None or cls in c) and b[2] > b[0] and b[3] > b[1]:
             return b
     return None
 
 
 def wait(text, cls=None, secs=20, scroll=False):
-    end = time.time() + secs
+    """[scroll]: look further down the page, then back up, as a person does after going too far."""
+    end = time.time() + (2 * secs if scroll else secs)
+    swipes = 0
     while time.time() < end:
-        b = find(text, cls)
+        on_screen = nodes()
+        if not on_screen:
+            continue  # the read failed: the text may well be there, so do not scroll past it
+        b = find(text, cls, on_screen)
         if b:
             return b
         if scroll:
-            sh("input swipe 540 1050 540 550 900")
+            sh("input swipe 540 1050 540 550 900" if swipes % 12 < 6 else "input swipe 540 550 540 1050 900")
+            swipes += 1
     raise AssertionError(f"not on screen: {text or cls}")
 
 

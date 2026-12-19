@@ -16,6 +16,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.luffy.vaadacheck.core.tr
 import com.luffy.vaadacheck.ui.theme.VaadaCheckTheme
 
 /**
@@ -28,21 +29,21 @@ fun ConsentScreen(onAgreed: () -> Unit, onDecline: () -> Unit) {
     val context = LocalContext.current
     val askMic = rememberLauncherForActivityResult(RequestPermission()) { onAgreed() }
     FormPage(bottom = {
-        MainButton("Salesperson agrees") {
+        MainButton(tr("Salesperson agrees")) {
             val granted = context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
             if (granted) onAgreed() else askMic.launch(Manifest.permission.RECORD_AUDIO)
         }
-        SecondButton("Don't listen", onDecline)
+        SecondButton(tr("Don't listen"), onDecline)
     }) {
-        Text("Ask the salesperson first", style = MaterialTheme.typography.headlineLarge, modifier = Modifier.semantics { heading() })
+        Text(tr("Ask the salesperson first"), style = MaterialTheme.typography.headlineLarge, modifier = Modifier.semantics { heading() })
         Spacer(Modifier.height(20.dp))
         Text(
-            "VaadaCheck will listen to this conversation and write down promises. No audio is saved.",
+            tr("VaadaCheck will listen to this conversation and write down promises. No audio is saved."),
             style = MaterialTheme.typography.headlineMedium,
         )
         Spacer(Modifier.height(20.dp))
         Text(
-            "Show this screen to the salesperson. Start only if they agree.",
+            tr("Show this screen to the salesperson. Start only if they agree."),
             style = MaterialTheme.typography.bodyLarge,
         )
     }

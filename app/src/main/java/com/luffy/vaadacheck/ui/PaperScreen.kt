@@ -37,11 +37,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
@@ -53,6 +53,7 @@ import com.luffy.vaadacheck.core.DocType
 import com.luffy.vaadacheck.core.DocumentFacts
 import com.luffy.vaadacheck.core.Fact
 import com.luffy.vaadacheck.core.mustPayFor
+import com.luffy.vaadacheck.core.tr
 import com.luffy.vaadacheck.core.verdict
 import com.luffy.vaadacheck.ui.components.AppName
 import com.luffy.vaadacheck.ui.components.formPaper
@@ -80,21 +81,21 @@ fun PaperScreen(
     val buttons = @Composable {
         when (state) {
             is DocState.Ready -> {
-                MainButton("Listen to the promise", R.drawable.ic_mic, onListen)
-                SecondButton("Scan another paper", onScan)
+                MainButton(tr("Listen to the promise"), R.drawable.ic_mic, onListen)
+                SecondButton(tr("Scan another paper"), onScan)
                 TextButton(
                     onClick = onDeleteEverything,
                     modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
                     shape = FormShape,
-                ) { Text("Delete everything", style = MaterialTheme.typography.labelLarge, color = StampBlue) }
+                ) { Text(tr("Delete everything"), style = MaterialTheme.typography.labelLarge, color = StampBlue) }
             }
             DocState.ScannerUnavailable -> {
-                MainButton("Try a sample", onSample)
-                SecondButton("Try the scanner again", onScan)
+                MainButton(tr("Try a sample"), onSample)
+                SecondButton(tr("Try the scanner again"), onScan)
             }
             else -> {
-                MainButton("Scan the paper", R.drawable.ic_scan, onScan)
-                SecondButton("Try a sample", onSample)
+                MainButton(tr("Scan the paper"), R.drawable.ic_scan, onScan)
+                SecondButton(tr("Try a sample"), onSample)
             }
         }
     }
@@ -106,31 +107,30 @@ fun PaperScreen(
                 Verdict(state.facts, state.pages)
                 Spacer(Modifier.height(28.dp))
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    SecondButton("Questions to ask", onQuestions)
-                    SecondButton("What you really earn", onRealReturn)
+                    SecondButton(tr("Questions to ask"), onQuestions)
+                    SecondButton(tr("What you really earn"), onRealReturn)
                 }
             }
             DocState.NoText -> Problem(
-                "No words found on these pages.",
-                "Put the paper on a flat table in good light. Hold the phone straight above it, then scan again.",
+                tr("No words found on these pages."),
+                tr("Put the paper on a flat table in good light. Hold the phone straight above it, then scan again."),
             )
             DocState.CantRead -> Problem(
-                "The pages could not be read.",
-                "Scan the paper again. If it keeps happening, try a sample to check the app works.",
+                tr("The pages could not be read."),
+                tr("Scan the paper again. If it keeps happening, try a sample to check the app works."),
             )
             DocState.ScannerUnavailable -> Problem(
-                "The scanner did not open.",
-                "The scanner comes with Google Play services. Connect to the internet once so the phone can " +
-                    "download it, then try again. You can try a sample without it.",
+                tr("The scanner did not open."),
+                tr("The scanner comes with Google Play services. Connect to the internet once so the phone can download it, then try again. You can try a sample without it."),
             )
-            DocState.Empty -> Problem("No paper yet.", "Scan the paper the salesperson gave you, or try a sample.")
+            DocState.Empty -> Problem(tr("No paper yet."), tr("Scan the paper the salesperson gave you, or try a sample."))
         }
     }
 }
 
 @Composable
 private fun Reading(state: DocState.Reading) {
-    val words = if (state.total > 0) "Reading page ${state.page} of ${state.total}" else "Reading the paper"
+    val words = if (state.total > 0) tr("Reading page {0} of {1}", state.page, state.total) else tr("Reading the paper")
     Text(
         words,
         style = MaterialTheme.typography.headlineLarge,
@@ -147,7 +147,7 @@ private fun Reading(state: DocState.Reading) {
         LinearProgressIndicator(modifier = bar, color = StampBlue, trackColor = FormBlue)
     }
     Spacer(Modifier.height(24.dp))
-    Text("The words are read on this phone. Nothing is sent anywhere.", style = MaterialTheme.typography.bodyLarge)
+    Text(tr("The words are read on this phone. Nothing is sent anywhere."), style = MaterialTheme.typography.bodyLarge)
 }
 
 @Composable
@@ -167,8 +167,7 @@ private fun Verdict(facts: DocumentFacts, pages: Int) {
     val proof = facts.typeEvidence.firstOrNull()
     if (facts.type == DocType.UNSURE || proof == null) {
         Text(
-            "The paper does not clearly say \"fixed deposit\" or \"insurance\". Ask the bank: " +
-                "\"Is this a fixed deposit or an insurance policy? Please show me where it is written.\"",
+            tr("The paper does not clearly say \"fixed deposit\" or \"insurance\". Ask the bank: \"Is this a fixed deposit or an insurance policy? Please show me where it is written.\""),
             style = MaterialTheme.typography.bodyLarge,
         )
     } else {
@@ -187,7 +186,11 @@ private fun Verdict(facts: DocumentFacts, pages: Int) {
     }
     Spacer(Modifier.height(32.dp))
     Text(
-        "Read from $pages ${if (pages == 1) "page" else "pages"} by this phone. It can make mistakes, so check the page shown.",
+        if (pages == 1) {
+            tr("Read from 1 page by this phone. It can make mistakes, so check the page shown.")
+        } else {
+            tr("Read from {0} pages by this phone. It can make mistakes, so check the page shown.", pages)
+        },
         style = MaterialTheme.typography.bodyLarge,
         color = Ink.copy(alpha = 0.85f),
     )
@@ -200,11 +203,11 @@ fun PaperStrip(line: DocLine, modifier: Modifier = Modifier) {
         modifier
             .fillMaxWidth()
             .formPaper()
-            .clearAndSetSemantics { contentDescription = "Written on page ${line.page}: ${line.text}" },
+            .clearAndSetSemantics { contentDescription = tr("Written on page {0}: {1}", line.page, line.text) },
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Text(
-            "Page ${line.page}",
+            tr("Page {0}", line.page),
             style = MaterialTheme.typography.labelLarge,
             color = Paper,
             modifier = Modifier.background(StampBlue, RoundedCornerShape(4.dp)).padding(horizontal = 10.dp, vertical = 2.dp),

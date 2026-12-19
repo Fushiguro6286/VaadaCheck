@@ -6,6 +6,7 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -51,6 +52,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -65,11 +68,14 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.luffy.vaadacheck.ai.GemmaState
+import com.luffy.vaadacheck.core.Language
 import com.luffy.vaadacheck.core.PromiseType
-import com.luffy.vaadacheck.core.plainTitle
 import com.luffy.vaadacheck.core.Status
+import com.luffy.vaadacheck.core.plainTitle
+import com.luffy.vaadacheck.core.tr
 import com.luffy.vaadacheck.listen.HearProblem
 import com.luffy.vaadacheck.listen.HearState
+import com.luffy.vaadacheck.listen.SpeechListener
 import com.luffy.vaadacheck.listen.SpeechMode
 import com.luffy.vaadacheck.ui.components.AppName
 import com.luffy.vaadacheck.ui.components.StatusStamp
@@ -81,6 +87,7 @@ import com.luffy.vaadacheck.ui.theme.Paper
 import com.luffy.vaadacheck.ui.theme.RuleLine
 import com.luffy.vaadacheck.ui.theme.StampBlue
 import com.luffy.vaadacheck.ui.theme.captionStyle
+import kotlin.math.roundToInt
 
 @Composable
 fun ListenScreen(session: SessionViewModel, onScan: () -> Unit, onRealReturn: () -> Unit, onReceipt: () -> Unit) {
@@ -115,22 +122,24 @@ fun ListenScreen(session: SessionViewModel, onScan: () -> Unit, onRealReturn: ()
     val scroll = rememberScrollState()
     LaunchedEffect(promises.firstOrNull()?.id, questions.firstOrNull()?.id) { scroll.animateScrollTo(0) }
 
+    val speechTag by session.speechTag.collectAsStateWithLifecycle()
+    val speech = if (speechTag == SpeechListener.HINDI) tr("Hindi") else Language.current.ownName
     val typeInstead = { typingQuestion = false; typing = true }
     val typeButton = @Composable {
         if (asking) {
-            SecondButton("Type my question", {
+            SecondButton(tr("Type my question"), {
                 session.setAsking(false) // the microphone goes back to the salesperson
                 typingQuestion = true
                 typing = true
             })
         } else {
-            SecondButton("Type what they said", typeInstead)
+            SecondButton(tr("Type what they said"), typeInstead)
         }
     }
     // With large text four buttons would cover half the screen: typing moves up into the scrolling part.
     val bigText = LocalDensity.current.fontScale > BIG_TEXT
     val noMic = !allowed || hear == HearState.Failed(HearProblem.NO_MIC_PERMISSION)
-    val listening = !noMic && !speaking && (hear is HearState.Listening || hear == HearState.Starting)
+    val listening = !noMic && (hear is HearState.Listening || hear == HearState.Starting)
     Column(Modifier.fillMaxSize().background(Paper)) {
         Column(
             Modifier
@@ -158,10 +167,10 @@ fun ListenScreen(session: SessionViewModel, onScan: () -> Unit, onRealReturn: ()
 
             CaptionArea(captions, if (noMic) null else hear, asking)
             val problem = when {
-                noMic -> PROBLEM_NO_MIC
+                noMic -> problemText(HearState.Failed(HearProblem.NO_MIC_PERMISSION), speech)
                 // The microphone is paused meanwhile, so the app never captions its own voice.
-                speaking -> "Reading aloud what the paper says. Listening again after that."
-                else -> problemText(hear)
+                speaking -> tr("Reading aloud what the paper says. Listening again after that.")
+                else -> problemText(hear, speech)
             }
             if (problem != null) {
                 Spacer(Modifier.height(20.dp))
@@ -184,19 +193,19 @@ fun ListenScreen(session: SessionViewModel, onScan: () -> Unit, onRealReturn: ()
             if (promises.isNotEmpty() || questions.isNotEmpty()) {
                 Spacer(Modifier.height(32.dp))
                 val counts = listOfNotNull(
-                    promises.size.takeIf { it > 0 }?.let { if (it == 1) "1 promise" else "$it promises" },
-                    questions.size.takeIf { it > 0 }?.let { if (it == 1) "1 question" else "$it questions" },
+                    promises.size.takeIf { it > 0 }?.let { if (it == 1) tr("1 promise") else tr("{0} promises", it) },
+                    questions.size.takeIf { it > 0 }?.let { if (it == 1) tr("1 question") else tr("{0} questions", it) },
                 )
                 Text(
                     counts.joinToString(", "),
                     style = MaterialTheme.typography.headlineMedium,
-                    modifier = Modifier.semantics { heading() },
+                    modifier = Modifier.holdPlace(scroll).semantics { heading() },
                 )
                 if (doc !is DocState.Ready) {
                     Spacer(Modifier.height(12.dp))
-                    Text("No paper scanned yet, so these can't be checked.", style = MaterialTheme.typography.bodyLarge)
+                    Text(tr("No paper scanned yet, so these can't be checked."), style = MaterialTheme.typography.bodyLarge)
                     Spacer(Modifier.height(12.dp))
-                    SecondButton("Scan the paper", onScan)
+                    SecondButton(tr("Scan the paper"), onScan)
                 }
                 questions.filter { it.afterPromise >= (promises.firstOrNull()?.id ?: 0) }.forEach { QuestionCard(it, session) }
                 promises.forEachIndexed { i, item ->
@@ -219,7 +228,7 @@ fun ListenScreen(session: SessionViewModel, onScan: () -> Unit, onRealReturn: ()
                 }
                 if (promises.isNotEmpty()) {
                     Spacer(Modifier.height(28.dp))
-                    SecondButton("Make the Vaada Receipt", onReceipt)
+                    SecondButton(tr("Make the Vaada Receipt"), onReceipt)
                 }
             }
             Spacer(Modifier.height(24.dp))
@@ -235,38 +244,47 @@ fun ListenScreen(session: SessionViewModel, onScan: () -> Unit, onRealReturn: ()
             } else {
                 when {
                     noMic -> {
-                        MainButton("Open settings") {
+                        MainButton(tr("Open settings")) {
                             context.startActivity(
                                 Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)),
                             )
                         }
-                        SecondButton("Type what they said", typeInstead)
+                        SecondButton(tr("Type what they said"), typeInstead)
                     }
-                    speaking -> {
-                        MainButton("Stop reading aloud") { session.stopReading() }
-                        SecondButton("Type what they said", typeInstead)
-                    }
+                    // Same rows while reading aloud: a panel that grows afterwards would cover a button being tapped.
                     listening -> {
                         TalkButtons(asking, onPick = { session.setAsking(it) })
-                        MainButton("Stop listening") { session.stopListening() }
+                        if (speaking) {
+                            MainButton(tr("Stop reading aloud")) { session.stopReading() }
+                        } else {
+                            MainButton(tr("Stop listening")) { session.stopListening() }
+                        }
                         if (!bigText) typeButton()
                     }
-                    hear == HearState.NeedsHindi && Build.VERSION.SDK_INT >= 33 -> {
-                        MainButton("Download Hindi speech") { session.downloadHindi() }
-                        SecondButton("Type what they said", typeInstead)
+                    speaking -> {
+                        MainButton(tr("Stop reading aloud")) { session.stopReading() }
+                        SecondButton(tr("Type what they said"), typeInstead)
                     }
-                    hear == HearState.DownloadingHindi && Build.VERSION.SDK_INT >= 33 -> {
-                        MainButton("Check again") { session.checkHindiAgain() }
-                        SecondButton("Type what they said", typeInstead)
+                    hear == HearState.NeedsDownload && Build.VERSION.SDK_INT >= 33 -> {
+                        MainButton(tr("Download {0} speech", speech)) { session.downloadSpeech() }
+                        SecondButton(tr("Type what they said"), typeInstead)
+                    }
+                    hear == HearState.Downloading && Build.VERSION.SDK_INT >= 33 -> {
+                        MainButton(tr("Check again")) { session.checkSpeechAgain() }
+                        SecondButton(tr("Type what they said"), typeInstead)
                     }
                     hear == HearState.AskOnline -> {
-                        MainButton("Use online speech") { session.useOnlineSpeech() }
-                        SecondButton("Type what they said", typeInstead)
+                        MainButton(tr("Use online speech")) { session.useOnlineSpeech() }
+                        // Most salespeople also speak Hindi, and that can work without internet.
+                        if (speechTag != SpeechListener.HINDI) {
+                            SecondButton(tr("Listen in Hindi on this phone"), { session.listenInHindi() })
+                        }
+                        SecondButton(tr("Type what they said"), typeInstead)
                     }
-                    hear == HearState.Failed(HearProblem.NO_SPEECH_SERVICE) -> MainButton("Type what they said", typeInstead)
+                    hear == HearState.Failed(HearProblem.NO_SPEECH_SERVICE) -> MainButton(tr("Type what they said"), typeInstead)
                     else -> {
-                        MainButton("Listen again") { session.startListening() }
-                        SecondButton("Type what they said", typeInstead)
+                        MainButton(tr("Listen again")) { session.startListening() }
+                        SecondButton(tr("Type what they said"), typeInstead)
                     }
                 }
             }
@@ -276,23 +294,38 @@ fun ListenScreen(session: SessionViewModel, onScan: () -> Unit, onRealReturn: ()
 
 private const val BIG_TEXT = 1.3f
 
-private const val PROBLEM_NO_MIC =
-    "VaadaCheck needs the microphone to hear the salesperson. Allow it in Settings, or type what they said."
+/**
+ * Captions and the "Reading aloud" box above the cards grow and vanish by themselves. The page scrolls
+ * along, so a button does not move under the finger. At the very top there is nothing to scroll back.
+ */
+@Composable
+private fun Modifier.holdPlace(scroll: ScrollState): Modifier {
+    val last = remember { intArrayOf(-1, 0) } // place on the page, scroll position
+    return onGloballyPositioned {
+        val y = it.positionInParent().y.roundToInt()
+        if (last[0] >= 0 && y != last[0] && last[1] > 0 && !scroll.isScrollInProgress) {
+            scroll.dispatchRawDelta((last[1] + y - last[0] - scroll.value).toFloat())
+        }
+        last[0] = y
+        last[1] = scroll.value
+    }
+}
 
-private fun problemText(hear: HearState): String? = when (hear) {
-    HearState.NeedsHindi ->
-        "Hindi speech is not on this phone yet. Download it once while you have internet. After that it works without internet."
-    HearState.DownloadingHindi ->
-        "Downloading Hindi speech. Keep the internet on. When it is done, tap Check again."
+/** [speech]: the language being listened for, in the reader's own words. */
+private fun problemText(hear: HearState, speech: String): String? = when (hear) {
+    HearState.NeedsDownload ->
+        tr("{0} speech is not on this phone yet. Download it once while you have internet. After that it works without internet.", speech)
+    HearState.Downloading ->
+        tr("Downloading {0} speech. Keep the internet on. When it is done, tap Check again.", speech)
     HearState.AskOnline ->
-        "This phone can't turn speech into text by itself. Google's online service can, but then the sound of this " +
-            "conversation is sent to Google. VaadaCheck saves nothing."
+        tr("This phone can't turn {0} speech into text by itself. Google's online service can, but then the sound of this conversation is sent to Google. VaadaCheck saves nothing.", speech)
     is HearState.Failed -> when (hear.problem) {
-        HearProblem.NO_MIC_PERMISSION -> PROBLEM_NO_MIC
+        HearProblem.NO_MIC_PERMISSION ->
+            tr("VaadaCheck needs the microphone to hear the salesperson. Allow it in Settings, or type what they said.")
         HearProblem.MIC_NOT_WORKING ->
-            "The microphone is not working. Another app may be using it. Close that app, then tap Listen again."
-        HearProblem.NO_INTERNET -> "Online speech needs the internet. Connect, then tap Listen again. Or type what they said."
-        HearProblem.NO_SPEECH_SERVICE -> "This phone has no speech service. Type what they said instead."
+            tr("The microphone is not working. Another app may be using it. Close that app, then tap Listen again.")
+        HearProblem.NO_INTERNET -> tr("Online speech needs the internet. Connect, then tap Listen again. Or type what they said.")
+        HearProblem.NO_SPEECH_SERVICE -> tr("This phone has no speech service. Type what they said instead.")
     }
     else -> null
 }
@@ -302,9 +335,9 @@ private fun problemText(hear: HearState): String? = when (hear) {
 private fun ModeBadge(hear: HearState) {
     val listening = hear as? HearState.Listening
     val (words, color) = when (listening?.mode) {
-        SpeechMode.ON_DEVICE -> "On this phone" to StampBlue
-        SpeechMode.ONLINE -> "Online" to NotFound
-        null -> "Not listening" to Ink
+        SpeechMode.ON_DEVICE -> tr("On this phone") to StampBlue
+        SpeechMode.ONLINE -> tr("Online") to NotFound
+        null -> tr("Not listening") to Ink
     }
     Row(
         Modifier
@@ -327,11 +360,11 @@ private fun CaptionArea(captions: Captions, hear: HearState?, asking: Boolean) {
         captions.done.forEach { Text(it, style = style, color = Ink.copy(alpha = 0.6f)) }
         when {
             captions.now.isNotEmpty() -> Text(captions.now, style = style)
-            asking -> Text("Ask your question now.", style = style)
+            asking -> Text(tr("Ask your question now."), style = style)
             hear is HearState.Listening && captions.done.isEmpty() ->
-                Text("Listening. Ask the salesperson to explain the plan.", style = style)
-            hear == HearState.Starting -> Text("Starting the microphone.", style = style)
-            hear == HearState.Off && captions.done.isEmpty() -> Text("Not listening.", style = style)
+                Text(tr("Listening. Ask the salesperson to explain the plan."), style = style)
+            hear == HearState.Starting -> Text(tr("Starting the microphone."), style = style)
+            hear == HearState.Off && captions.done.isEmpty() -> Text(tr("Not listening"), style = style)
         }
     }
 }
@@ -360,8 +393,8 @@ private fun PromiseCard(item: CheckedPromise, onLanded: () -> Unit, onRemove: ()
         }
         Text(r.explanation, style = MaterialTheme.typography.bodyLarge)
         r.evidence?.let { PaperStrip(it) }
-        if (item.byAi) Text(AI_FOUND, style = MaterialTheme.typography.bodyLarge)
-        onRealReturn?.let { SecondButton("What you really earn", it) }
+        if (item.byAi) Text(tr("Found by the AI on this phone. The same fixed rules checked it."), style = MaterialTheme.typography.bodyLarge)
+        onRealReturn?.let { SecondButton(tr("What you really earn"), it) }
         RemoveButton(onRemove)
     }
 }
@@ -369,7 +402,7 @@ private fun PromiseCard(item: CheckedPromise, onLanded: () -> Unit, onRemove: ()
 /** The two talk buttons (spec section 19): whose words come next. The chosen one is filled and ticked. */
 @Composable
 private fun TalkButtons(asking: Boolean, onPick: (Boolean) -> Unit) {
-    val both = listOf("Salesperson speaking" to false, "I'm asking" to true)
+    val both = listOf(tr("Salesperson speaking") to false, tr("I'm asking") to true)
     // Side by side when the words fit, one above the other with large text.
     if (LocalDensity.current.fontScale <= BIG_TEXT) {
         Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).selectableGroup(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -424,7 +457,7 @@ private fun QuestionCard(item: AnsweredQuestion, session: SessionViewModel) = ke
                 .semantics(mergeDescendants = true) {},
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Text("You asked", style = MaterialTheme.typography.labelLarge, color = StampBlue)
+            Text(tr("You asked"), style = MaterialTheme.typography.labelLarge, color = StampBlue)
             Text("“${item.question}”", style = MaterialTheme.typography.bodyLarge)
         }
         Text(
@@ -441,7 +474,7 @@ private fun QuestionCard(item: AnsweredQuestion, session: SessionViewModel) = ke
 private fun RemoveButton(onRemove: () -> Unit) {
     TextButton(onClick = onRemove, modifier = Modifier.heightIn(min = 56.dp), shape = FormShape) {
         Text(
-            "Heard wrongly? Remove",
+            tr("Heard wrongly? Remove"),
             style = MaterialTheme.typography.labelLarge.copy(textDecoration = TextDecoration.Underline),
             color = StampBlue,
         )
@@ -450,7 +483,7 @@ private fun RemoveButton(onRemove: () -> Unit) {
 
 /** Spoken words: a solid blue speech bubble, so "said" never looks like "written" (spec section 8). */
 @Composable
-fun SpeechBubble(text: String, label: String = "They said") {
+fun SpeechBubble(text: String, label: String = tr("They said")) {
     Column(
         Modifier
             .fillMaxWidth()
@@ -470,7 +503,7 @@ private fun TypeBox(question: Boolean, onCheck: (String) -> Unit, onClose: () ->
     OutlinedTextField(
         value = text,
         onValueChange = { text = it },
-        label = { Text(if (question) "What do you want to ask?" else "What did they say?", style = MaterialTheme.typography.bodyLarge) },
+        label = { Text(if (question) tr("What do you want to ask?") else tr("What did they say?"), style = MaterialTheme.typography.bodyLarge) },
         textStyle = MaterialTheme.typography.bodyLarge,
         minLines = 2,
         modifier = Modifier.fillMaxWidth(),
@@ -480,18 +513,16 @@ private fun TypeBox(question: Boolean, onCheck: (String) -> Unit, onClose: () ->
             focusedLabelColor = StampBlue, unfocusedLabelColor = Ink,
         ),
     )
-    MainButton(if (question) "Find it on the paper" else "Check what they said") {
+    MainButton(if (question) tr("Find it on the paper") else tr("Check what they said")) {
         onCheck(text)
         text = ""
     }
     TextButton(onClick = onClose, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp), shape = FormShape) {
-        Text("Close typing", style = MaterialTheme.typography.labelLarge, color = StampBlue)
+        Text(tr("Close typing"), style = MaterialTheme.typography.labelLarge, color = StampBlue)
     }
 }
 
-const val AI_FOUND = "Found by the AI on this phone. The same fixed rules checked it."
-
-/** One plain line about the extra Gemma check, shown only when it is switched on. */
+/** One plain line about the extra Gemma check, shown only when it is switched on (in Diagnostics, for the team: English only). */
 fun gemmaLine(state: GemmaState): String = when (state) {
     GemmaState.Off, GemmaState.Loading -> "Extra AI check: getting ready. Checking already works without it."
     is GemmaState.Ready -> "Extra AI check: on, on this phone."
