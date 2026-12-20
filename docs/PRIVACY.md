@@ -40,7 +40,7 @@ We ask people to trust us with their money papers and their conversations. So pr
 
 ## Gemma, the offline AI (optional)
 
-- Gemma is an AI model that runs **on the phone**, with no internet. You download it once in **AI helper** (2.5 GB, from Hugging Face) and can remove it there.
+- Gemma is an AI model that runs **on the phone**, with no internet. You download it once in **AI helper** (2.6 GB, from Hugging Face) and can remove it there.
 - It is used when the online AI is not. The sentence is treated as data, not as an instruction. Its answer is checked before it is used: broken answers, unknown promise types, and quotes that are not really in the sentence are thrown away.
 - Gemma can only suggest a promise. Fixed rules decide every stamp.
 

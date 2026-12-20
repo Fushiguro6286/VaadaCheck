@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.luffy.vaadacheck.Perf
 import com.luffy.vaadacheck.PerfNumbers
+import com.luffy.vaadacheck.ai.GemmaDownload
 import com.luffy.vaadacheck.ai.GemmaState
 import com.luffy.vaadacheck.ui.theme.Contradicted
 import com.luffy.vaadacheck.ui.theme.Ink
@@ -137,7 +138,7 @@ fun DiagnosticsScreen(session: SessionViewModel) {
         Spacer(Modifier.height(16.dp))
         val file = session.gemma.modelFile
         val status = when {
-            !file.isFile -> "The Gemma file (${file.name}) is not on this phone yet. Download it in AI helper on the Home screen."
+            !GemmaDownload.isWhole(file) -> "The Gemma file (${file.name}) is not on this phone yet. Download it in AI helper on the Home screen."
             gemmaState is GemmaState.Ready -> (gemmaState as GemmaState.Ready).let {
                 "Loaded on the ${it.backend} in ${seconds(it.loadMs)}."
             }

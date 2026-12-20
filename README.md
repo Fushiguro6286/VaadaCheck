@@ -54,7 +54,7 @@ An AI can make things up, so ours never gives the verdict. It only points at a p
 | | With internet | Offline or airplane mode |
 |---|---|---|
 | AI helper | Free open models on [Groq](https://console.groq.com/docs/models) (`gpt-oss-120b`, then `qwen3.8-27b`, then `gpt-oss-20b`) | Gemma 4 E2B on the phone, with LiteRT-LM |
-| Needs | Your yes, once | One 2.5 GB download in the app (**AI helper** on Home) and a phone with 6 GB of memory |
+| Needs | Your yes, once | One 2.6 GB download in the app (**AI helper** on Home) and a phone with 6 GB of memory |
 | What leaves the phone | Lines about the product and finished sentences, as text | Nothing |
 | If it fails or is missing | The fixed rules go on working | The fixed rules go on working |
 

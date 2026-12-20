@@ -25,10 +25,21 @@ object AiTasks {
             "Reply with JSON only: {\"q1\": \"...\", \"quote1\": \"...\", \"q2\": \"...\", \"quote2\": \"...\", \"q3\": \"...\", \"quote3\": \"...\"}\n" +
             "Each quote is the line of the paper the question is about, copied exactly. Use null for questions you do not need."
 
+    /** What the promise types mean. Only for the online AI: Gemma's prompt is kept short for speed. */
+    const val PROMISE_TYPES =
+        "LIKE_FD: it is the same as, or as safe as, a fixed deposit.\n" +
+            "GUARANTEED_RETURN: the money or the return is certain, safe, backed, or cannot be lost.\n" +
+            "WITHDRAW_ANYTIME: the money can be taken out whenever the customer wants.\n" +
+            "SHORT_PAYMENT: the customer pays only once or for a few years.\n" +
+            "FORCED_ADDON: the customer must buy this to get a loan, locker or other service.\n" +
+            "LIFE_COVER: the family gets money if the customer dies.\n" +
+            "NONE: anything else, such as a question, small talk, or a sentence that denies the promise."
+
     /** Words about a person, on a paper or in speech. Such a line or sentence never leaves the phone. */
     private val personal = Regex(
         "(?i)\\bname\\b|\\b(mr|mrs|ms|smt|shri|sri|kumari)\\b|(nominee|life assured|insured|proposer|holder|depositor|applicant|signature) ?[:-]|" +
             "(nominee|life assured|insured|proposer|holder|depositor|applicant) (?-i:[A-Z])|" +
+            "\\b(son|daughter|wife|husband|brother|sister|mother|father|spouse)\\b|पुत्र|पत्नी|पति(?![\\p{L}\\p{M}])|बेट[ाी]|मुलग|" +
             "address|date of birth|\\bdob\\b|mobile|phone|e-?mail|aadhaar|aadhar|passport|voter|driving licen[cs]e|\\bpan\\b|" +
             "(customer|account|a/c|policy|application|proposal|client|folio|cif) ?(id|no|number)\\b|\\b(otp|pin|password|naam)\\b|" +
             "नाम|पता(?![\\p{L}\\p{M}])|जन्म|मोबाइल|आधार|पासपोर्ट|खाता|खाते|ओटीपी|নাম|ঠিকানা|মোবাইল|আধার|ಹೆಸರು|ವಿಳಾಸ|ಮೊಬೈಲ್|ಆಧಾರ್",
@@ -46,8 +57,8 @@ object AiTasks {
             "(जमा|ठेव|दर|दंड|लाभ|हमी|ऋण|कर्ज)(ें|ों|े|ा)?(?![\\p{L}\\p{M}]))",
     )
     // These are also in a nominee table ("Ravi Kumar 45 years 100%"), so they count only in a real sentence.
-    private val maybeProduct = Regex("(?i)\\b(years?|months?|days?|amount|pay|paid)\\b|₹|%|वर्ष|साल|माह|दिन|राशि")
-    private val plainWord = Regex("(?<![\\p{L}\\p{M}])[\\p{Ll}\\p{Lo}][\\p{L}\\p{M}]+")
+    private val maybeProduct = Regex("(?i)\\b(years?|months?|days?|amount|pay|paid)\\b|₹|%")
+    private val plainWord = Regex("\\b[a-z]{2,}\\b")
 
     private fun isAboutTheProduct(text: String) = aboutTheProduct.containsMatchIn(text) ||
         (maybeProduct.containsMatchIn(text) && plainWord.findAll(text).count() >= 5)

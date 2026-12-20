@@ -45,7 +45,7 @@ class GemmaEngine(private val context: Context) {
     private var cpuOnly = false
 
     val modelFile: File
-        get() = GemmaDownload.downloaded(context)?.takeIf(GemmaDownload::isWhole) ?: File(context.filesDir, MODEL_NAME)
+        get() = GemmaDownload(context).finished() ?: File(context.filesDir, MODEL_NAME)
 
     private val _state = MutableStateFlow<GemmaState>(GemmaState.Off)
     val state: StateFlow<GemmaState> = _state.asStateFlow()
@@ -57,7 +57,7 @@ class GemmaEngine(private val context: Context) {
     suspend fun load() = lock.withLock {
         withContext(thread) {
             if (engine != null) return@withContext
-            if (!modelFile.isFile) {
+            if (!GemmaDownload.isWhole(modelFile)) {
                 _state.value = GemmaState.NoModel
                 return@withContext
             }

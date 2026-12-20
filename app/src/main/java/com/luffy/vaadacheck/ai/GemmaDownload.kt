@@ -20,7 +20,7 @@ class GemmaDownload(private val context: Context) {
 
     private val manager = context.getSystemService(DownloadManager::class.java)
     private val choices = context.getSharedPreferences("choices", Context.MODE_PRIVATE)
-    private val file get() = downloaded(context)
+    private val file get() = context.getExternalFilesDir(null)?.let { File(it, GemmaEngine.MODEL_NAME) }
 
     fun state(): State {
         val id = choices.getLong(ID, -1)
@@ -38,11 +38,14 @@ class GemmaDownload(private val context: Context) {
                 }
             }
         }
-        return if (isWhole(file) || File(context.filesDir, GemmaEngine.MODEL_NAME).isFile) State.Done else State.None
+        return if (isWhole(File(context.filesDir, GemmaEngine.MODEL_NAME))) State.Done else State.None
     }
 
     /** A file the team copied with adb is not ours to delete. */
-    val canRemove get() = isWhole(file)
+    val canRemove get() = finished() != null
+
+    /** Null until Android says the download is complete: it reserves the full size at the start, so the size alone proves nothing. */
+    fun finished(): File? = file?.takeIf { choices.getLong(ID, -1) >= 0 && isWhole(it) && state() == State.Done }
 
     fun start() {
         remove()
@@ -63,13 +66,12 @@ class GemmaDownload(private val context: Context) {
 
     companion object {
         private const val ID = "gemma-download"
-        const val SIZE = 2_481_831_936L
+        const val SIZE = 2_588_147_712L
+        // The files from 14 Dec 2026 on do not load in LiteRT-LM 0.18.0 (tried on the phone). Change both together.
         private const val LINK = "https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/resolve/" +
-            "c6a1202a829ddd234650c1adaebfa7215c935c8b/${GemmaEngine.MODEL_NAME}"
+            "0cf3bf1bda4b23e529296ca85ea8ba97807e027c/${GemmaEngine.MODEL_NAME}"
 
-        fun downloaded(context: Context): File? = context.getExternalFilesDir(null)?.let { File(it, GemmaEngine.MODEL_NAME) }
-
-        /** A half-finished file must never be loaded. */
+        /** Another version of the model, or a half-copied file, must never be loaded. */
         fun isWhole(file: File?) = file != null && file.length() == SIZE
     }
 }

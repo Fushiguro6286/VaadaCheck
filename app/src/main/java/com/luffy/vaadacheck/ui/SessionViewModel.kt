@@ -528,7 +528,7 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
         val said = speechStartedAt
         val start = SystemClock.elapsedRealtime()
         val (reply, source) = askAi(GemmaPromiseFinder.INSTRUCTION, { ai ->
-            "Sentence: " + if (ai == AiSource.ONLINE) AiTasks.hidePersonal(sentence) else sentence
+            if (ai == AiSource.ONLINE) AiTasks.PROMISE_TYPES + "\nSentence: " + AiTasks.hidePersonal(sentence) else "Sentence: $sentence"
         }, spoken = sentence) ?: (null to null)
         if (askedIn != session) return@launch
         val ms = SystemClock.elapsedRealtime() - start
