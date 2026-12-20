@@ -33,3 +33,7 @@ keystore.properties
 
 # Python cache
 __pycache__/
+
+# APKs hold the online AI key: never in git
+/release/
+*.apk
