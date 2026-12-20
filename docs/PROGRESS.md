@@ -109,12 +109,19 @@ Update this after every step, so a new session can continue.
   - Weak proof: on Ujjivan "any time" is contradicted with a line about Recurring Deposits only. The bank does limit early closure, but that line is not the best one.
   - Not tested: a spoken sentence with these papers. "12% guaranteed" is Not found on all of them, because their first 10 pages do not say "not guaranteed".
   - The papers belong to the banks and insurers: the user should decide whether the submitted APK may contain them. To leave them out, empty the `papers` folder and build again.
-- **Additions 8 to 11 (20 Dec, user request, spec 19):** online AI (Groq) with Gemma as the offline one, Open a PDF, important questions with Ask it for me and auto-ask, the conversation in the receipt. Version 1.1 (code 2). **154 tests, 154 pass.** Debug and signed release build OK. **NOT run on any phone or emulator yet** (the emulator would not start on this laptop), so no screen of these additions has been looked at.
-  - `ai/OnlineAi.kt` (HttpsURLConnection, 4 s / 8 s timeouts, next model on 429), `ai/AiTasks.kt` (what may go out, checks on what comes back), `ai/GemmaDownload.kt` (DownloadManager, 2,481,831,936 bytes, pinned commit), `ui/AiScreen.kt`. Key: `GROQ_API_KEY` in `local.properties`, empty = online AI not set up.
+- **Additions 8 to 11 (20 Dec, user request, spec 19):** online AI (Groq) with Gemma as the offline one, Open a PDF, important questions with Ask it for me and auto-ask, the conversation in the receipt. Version 1.1 (code 2). **154 tests, 154 pass.** Debug and signed release build OK.
+  - `ai/OnlineAi.kt` (HttpsURLConnection, 4 s / 8 s timeouts, next model on 429), `ai/AiTasks.kt` (what may go out, checks on what comes back), `ai/GemmaDownload.kt` (DownloadManager, 2,588,147,712 bytes, pinned commit), `ui/AiScreen.kt`. Key: `GROQ_API_KEY` in `local.properties`, empty = online AI not set up.
   - Free plan limits (Groq docs, 20 Dec): per model 10 requests a minute and 100 a day, shared by everyone using the APK.
   - What goes out is an allow list (lines about the product) after a block list (names, addresses, IDs, and the line after such a label). Tests in `AiTasksTest`.
   - Gemma is now on by default when its file is there. It is loaded only while Listen is open and online AI is not in use.
-  - **Not tested:** a real Groq call, the Gemma download in the app, every new screen, 200% text, the voice asking by itself, the new receipt.
+  - Tested on the phone (debug build, 20 Dec, sentences typed): Open a PDF (5 pages, about 6 s, temporary copy deleted); real Groq calls (0.4 to 0.6 s) that suggested 2 extra questions and found an unusual promise; Ask it for me; the reply in the card and in the receipt PDF (looked at as a picture); the app asking by itself in airplane mode; Gemma offline; the switch back to online AI when the internet returned; all new screens in English at 100% and 200% text. Demo check 3 of 3 in airplane mode.
+  - **Bug found, Gemma did not load:** the model files from 14 Dec on do not work with LiteRT-LM 0.18.0. The good one is commit 0cf3bf1 (10 Dec, 2.6 GB), the one used on 18 Dec. The app now downloads that one, and ignores a file of another size.
+  - **Bug found, half a download looked whole:** DownloadManager reserves the full size at the start. The app now trusts only Android's "finished".
+  - **Test mistake:** `appops RECORD_AUDIO ignore` does not mute the on-device recognizer, so a few sentences from the room went to Groq as text. Test online AI only after Stop listening.
+  - Gemma offline: 2 of 3 unusual promises found, last check 6.1 s, the first after loading went over the 8 s limit and was skipped. Memory 1.35 GB. Do not read the screen while measuring: it slows Gemma.
+  - `demo-check.py` used to tap the words "I don't confirm" in the instructions, not the button. Now it taps the button and checks that it is ticked.
+  - **Not tested:** real speech with the new features, the whole 2.6 GB download inside the app (started and stopped at 2%), a locked PDF, the new screens in the other four languages, the 1.1 release APK on a phone.
+  - Looks only: while the app asks a question aloud, the box says "Reading aloud what the paper says".
 - `scripts/demo-check.py [runs]`: the spec-16 demo on the phone with the sentence typed, in airplane mode. Run it after every change.
 - **Step 8 (18 Dec):** README, PRIVACY, DEMO, CREDITS; fresh-clone build.
   - `README.md` (what it does, build, first run, Gemma setup, measured numbers, layout, limits), `docs/PRIVACY.md` (spec 11 in simple English), `docs/DEMO.md` (prep checklist, 90-second table, backups if something goes wrong, what was and was not tested).
@@ -128,8 +135,8 @@ Has Android System Intelligence (`com.google.android.as`) with an on-device spee
 `android install` does not exist in CLI 1.0: use `adb install -r` or `android run --apks=...`.
 
 ## Next
-- **Test additions 8 to 11 on the phone**, then `python scripts/demo-check.py 5`, then build the release APK for the judges.
-- User: make a Groq key, put it in `local.properties`, switch on Zero Data Retention, **delete the key after the event**.
+- Install the 1.1 release APK on the phone and run `python scripts/demo-check.py 5`.
+- User: switch on Zero Data Retention in Groq, and **delete the key after the event**.
 - User: team names in the pitch deck and `docs/VIDEO_SCRIPTS.md`; film both videos.
 - **Native speakers check `core/Translations.kt`** (spec 19, addition 6), one person per language.
 - The new release APK is not on the phone. Installing it needs an uninstall of the debug app, which also deletes the 2.5 GB Gemma file: ask the user first. Then run `python scripts/demo-check.py 5`.

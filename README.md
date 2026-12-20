@@ -81,6 +81,8 @@ vivo T4x (Android 15), signed release build 1.0, airplane mode, 18 to 20 Decembe
 | Full demo, 5 times in a row (sentence typed) | works every time | 5 of 5 |
 | 8 real papers from Indian banks and insurers, FD or insurance | all right | 7 of 8 at first, 8 of 8 after fixing the rules ([details](docs/REAL_PAPERS.md)) |
 
+Version 1.1 (same phone, 20 December, debug build): demo 3 of 3 in airplane mode. The online AI answered in about half a second. Gemma needed about 6 seconds, and its first check after loading ran over the 8-second limit and was skipped.
+
 The **Diagnostics** screen in the app measures these on your own phone.
 
 ## Build it yourself
