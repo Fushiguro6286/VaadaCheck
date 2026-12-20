@@ -16,12 +16,13 @@ class AiTasksTest {
     fun personalNumbersNeverLeaveThePhone() {
         assertEquals("call [hidden] or [hidden]", AiTasks.hidePersonal("call 98765 43210 or a.b@bank.in"))
         assertEquals("Aadhaar [hidden], PAN [hidden]", AiTasks.hidePersonal("Aadhaar 1234 5678 9012, PAN ABCDE1234F"))
+        assertEquals("[hidden] [hidden] [hidden] [hidden]", AiTasks.hidePersonal("A1234567 ABC1234567 ABCDE 1234 F 1234.5678.9012"))
         assertEquals("amounts stay", "₹20,00,000 after 20 years, 7.1%", AiTasks.hidePersonal("₹20,00,000 after 20 years, 7.1%"))
     }
 
     @Test
     fun linesWithSomebodysDetailsAreLeftOut() {
-        val lines = listOf(DocLine(1, "Customer Name: Kamala Devi"), DocLine(1, "Address: 12 MG Road"), DocLine(1, "Policy term: 20 years"))
+        val lines = listOf(DocLine(1, "Customer Name: Kamala Devi"), DocLine(1, "Address: 12 MG Road"), DocLine(2, "Nominee Name"), DocLine(2, "Ravi Kumar"), DocLine(2, "Account No 4455"), DocLine(1, "Policy term: 20 years"))
         assertEquals("Policy term: 20 years\n", AiTasks.paperText(lines, 1000))
         assertTrue(AiTasks.paperText(paper, 200).length <= 200)
         assertTrue("lines near the question come first", AiTasks.paperText(paper, 1000, listOf(lockIn)).startsWith(lockIn.text))

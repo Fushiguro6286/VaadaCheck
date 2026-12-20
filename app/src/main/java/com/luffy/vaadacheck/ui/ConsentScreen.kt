@@ -22,10 +22,11 @@ import com.luffy.vaadacheck.ui.theme.VaadaCheckTheme
 /**
  * Shown every time before the microphone starts (spec section 3). The microphone permission is asked
  * only after the salesperson agrees. Whatever the answer, the Listen screen opens: without the
- * microphone it offers typing instead.
+ * microphone it offers typing instead. [mayGoOnline]: shown even without internet now, because it can
+ * come back in the middle of the talk.
  */
 @Composable
-fun ConsentScreen(aiOnline: Boolean, onAgreed: () -> Unit, onDecline: () -> Unit) {
+fun ConsentScreen(mayGoOnline: Boolean, onAgreed: () -> Unit, onDecline: () -> Unit) {
     val context = LocalContext.current
     val askMic = rememberLauncherForActivityResult(RequestPermission()) { onAgreed() }
     FormPage(bottom = {
@@ -41,10 +42,10 @@ fun ConsentScreen(aiOnline: Boolean, onAgreed: () -> Unit, onDecline: () -> Unit
             tr("VaadaCheck will listen to this conversation and write down promises. No audio is saved."),
             style = MaterialTheme.typography.headlineMedium,
         )
-        if (aiOnline) {
+        if (mayGoOnline) {
             Spacer(Modifier.height(20.dp))
             Text(
-                tr("There is internet, so the words, not the sound, also go to an online AI. Phone, account and ID numbers are hidden first."),
+                tr("While there is internet, the words, not the sound, also go to an online AI. Phone, account and ID numbers are hidden first."),
                 style = MaterialTheme.typography.bodyLarge,
             )
         }
@@ -58,4 +59,4 @@ fun ConsentScreen(aiOnline: Boolean, onAgreed: () -> Unit, onDecline: () -> Unit
 
 @Preview(widthDp = 392, heightDp = 860, fontScale = 2f)
 @Composable
-private fun ConsentPreview() = VaadaCheckTheme { ConsentScreen(aiOnline = true, {}, {}) }
+private fun ConsentPreview() = VaadaCheckTheme { ConsentScreen(mayGoOnline = true, {}, {}) }

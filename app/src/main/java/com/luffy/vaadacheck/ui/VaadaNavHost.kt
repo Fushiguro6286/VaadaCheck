@@ -137,9 +137,9 @@ fun VaadaNavHost(session: SessionViewModel = viewModel()) {
         }
         // Consent is asked every time, before the microphone starts.
         composable(Routes.CONSENT) {
-            val aiOnline by session.aiOnline.collectAsStateWithLifecycle()
+            val choice by session.onlineChoice.collectAsStateWithLifecycle()
             ConsentScreen(
-                aiOnline = aiOnline,
+                mayGoOnline = session.onlineAiConfigured && choice == true,
                 onAgreed = { nav.navigate(Routes.LISTEN) { popUpTo(Routes.CONSENT) { inclusive = true } } },
                 onDecline = { nav.popBackStack() },
             )
