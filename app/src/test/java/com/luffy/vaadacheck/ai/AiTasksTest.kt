@@ -25,6 +25,8 @@ class AiTasksTest {
         val person = listOf(
             "Customer Name: Kamala Devi", "Name: Kamala Devi", "Nominee: Ravi Kumar", "Full Name", "Kamala Devi", "Address: 12 MG Road",
             "Flat 4, Shanti Nagar", "Pune", "Account No 4455", "Policy number: 77881", "नाम: कमला देवी", "कमला देवी",
+            "Policy holder Ravi Kumar", "Depositor Ravi Kumar", "Life Assured Ravi Kumar", "New Market, Pune", "दरबार गली", "दिनेश कुमार",
+            "Nominee", "पता: 12 गांधी रोड", "Pune 411001",
         )
         val product = listOf("Policy term: 20 years", "Premium allocation charge: 5%", "ब्याज दर: 7.1%")
         val lines = (person + product).mapIndexed { i, t -> DocLine(i, t) }
@@ -35,7 +37,7 @@ class AiTasksTest {
 
     @Test
     fun sentencesWithSomebodysDetailsStayOnThePhone() {
-        listOf("My account number is 4455", "मेरा नाम कमला है", "Aapka OTP bataiye", "Write your address here", "Mera naam Kamala hai")
+        listOf("My account number is 4455", "मेरा नाम कमला है", "Aapka OTP bataiye", "Write your address here", "Mera naam Kamala hai", "मेरा पता: पुणे")
             .forEach { assertFalse(it, AiTasks.mayGoOnline(it)) }
         listOf("It is government backed, nothing can go wrong", "इसमें कोई जोखिम नहीं है", "What happens to the bonus?")
             .forEach { assertTrue(it, AiTasks.mayGoOnline(it)) }

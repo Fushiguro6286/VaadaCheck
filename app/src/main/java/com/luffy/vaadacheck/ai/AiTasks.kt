@@ -27,11 +27,11 @@ object AiTasks {
 
     /** Words about a person, on a paper or in speech. Such a line or sentence never leaves the phone. */
     private val personal = Regex(
-        "(?i)(customer|applicant|depositor|holder|nominee|proposer|father|mother|spouse|my|his|her)('?s)? name|\\bname( of)?\\b ?[:-]|^(full )?name\\b|" +
-            "(nominee|life assured|insured|proposer|holder|depositor|applicant|signature) ?[:-]|" +
+        "(?i)\\bname\\b|\\b(mr|mrs|ms|smt|shri|sri|kumari)\\b|(nominee|life assured|insured|proposer|holder|depositor|applicant|signature) ?[:-]|" +
+            "(nominee|life assured|insured|proposer|holder|depositor|applicant) (?-i:[A-Z])|" +
             "address|date of birth|\\bdob\\b|mobile|phone|e-?mail|aadhaar|aadhar|passport|voter|driving licen[cs]e|\\bpan\\b|" +
             "(customer|account|a/c|policy|application|proposal|client|folio|cif) ?(id|no|number)\\b|\\b(otp|pin|password|naam)\\b|" +
-            "नाम|पता |जन्म|मोबाइल|आधार|पासपोर्ट|खाता|खाते|ओटीपी|নাম|ঠিকানা|মোবাইল|আধার|ಹೆಸರು|ವಿಳಾಸ|ಮೊಬೈಲ್|ಆಧಾರ್",
+            "नाम|पता(?![\\p{L}\\p{M}])|जन्म|मोबाइल|आधार|पासपोर्ट|खाता|खाते|ओटीपी|নাম|ঠিকানা|মোবাইল|আধার|ಹೆಸರು|ವಿಳಾಸ|ಮೊಬೈಲ್|ಆಧಾರ್",
     )
 
     /**
@@ -39,10 +39,11 @@ object AiTasks {
      * or an address alone on its line matches nothing here.
      */
     private val aboutTheProduct = Regex(
-        "(?i)polic|premium|deposit|interest|\\brates?\\b|charge|\\bfees?\\b|penalt|\\btax|bonus|benefit|surrender|lock[- ]?in|withdraw|matur|\\bterm|" +
-            "\\byears?\\b|\\bmonths?\\b|\\bdays?\\b|guarantee|\\brisk|market|\\bfund|\\bcover|claim|death|\\bloan|cancel|free[- ]?look|renew|\\bpa(y|id)|" +
-            "amount|refund|condition|exclu|assured|insur|dicgc|return|₹|%|" +
-            "बीमा|विमा|प्रीमियम|हप्त|जमा|ठेव|ब्याज|व्याज|दर|शुल्क|जुर्मान|दंड|लाभ|वर्ष|साल|माह|दिन|गारंटी|हमी|जोखिम|जोखीम|निकास|ऋण|कर्ज|राशि|रक्कम|अवधि|मुदत|परिपक्व",
+        "(?i)\\bpolic(y|ies)\\b|premium|\\bdeposits?\\b|interest|\\brates?\\b|charge|\\bfees?\\b|penalt|\\btax|bonus|benefit|surrender|lock[- ]?in|withdraw|matur|\\bterm|" +
+            "\\byears?\\b|\\bmonths?\\b|\\bdays?\\b|guarantee|\\brisk|market[- ](risk|value|linked)|\\bfund|\\bcover|claim|death|\\bloan|cancel|free[- ]?look|renew|\\bpa(y|id)|" +
+            "amount|refund|condition|exclu|sum assured|\\binsurance\\b|dicgc|return|₹|%|" +
+            "(?<![\\p{L}\\p{M}])(बीमा|विमा|प्रीमियम|हप्त|ब्याज|व्याज|शुल्क|जुर्मान|गारंटी|जोखिम|जोखीम|निकास|रक्कम|अवधि|मुदत|परिपक्व|" +
+            "(जमा|ठेव|दर|दंड|लाभ|वर्ष|साल|माह|दिन|हमी|ऋण|कर्ज|राशि)(ें|ों|े|ा)?(?![\\p{L}\\p{M}]))",
     )
     // Account, card, Aadhaar and phone numbers, however they are spaced. Amounts have commas, dates are shorter.
     private val longNumber = Regex("(?<!\\d)\\d(?:[ ()./\u00A0–-]{0,3}\\d){8,}(?!\\d)")
@@ -61,8 +62,10 @@ object AiTasks {
     /** The paper as plain lines for the AI, [first] lines first, up to [maxChars]. */
     fun paperText(lines: List<DocLine>, maxChars: Int, first: List<DocLine> = emptyList()): String {
         val out = StringBuilder()
+        // The value of a label like "Nominee" is often on the next line, so that line stays on the phone too.
+        val hidden = lines.indices.filter { personal.containsMatchIn(lines[it].text) }.flatMap { listOf(lines[it], lines.getOrNull(it + 1)) }.toSet()
         for (l in (first + lines).distinct()) {
-            if (personal.containsMatchIn(l.text) || !aboutTheProduct.containsMatchIn(l.text)) continue
+            if (l in hidden || personal.containsMatchIn(l.text) || !aboutTheProduct.containsMatchIn(l.text)) continue
             val text = hidePersonal(l.text)
             if (out.length + text.length + 1 > maxChars) break
             out.append(text).append('\n')
