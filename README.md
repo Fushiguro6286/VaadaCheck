@@ -11,6 +11,18 @@ Team Luffy · iQOO Builders Cup, Round 2 · FinTech and Commerce
 | "Sir, this is just like an FD." | Page 1: "... is a life insurance policy." | **CONTRADICTED** |
 | "12% guaranteed." | Page 5: "Returns are not guaranteed." | **CONTRADICTED**, and shows the real return: **4.5% a year** |
 
+## The app
+
+| **Start:** scan, open a PDF or listen | **Read:** FD or insurance, with proof | **Listen:** each promise gets a stamp | **Understand:** what you really earn |
+|:---:|:---:|:---:|:---:|
+| <img src="docs/images/home.jpg" width="200" alt="Home screen: Is this really an FD?"> | <img src="docs/images/verdict.jpg" width="200" alt="Verdict screen: This is NOT an FD. It is insurance, with the line from page 1"> | <img src="docs/images/contradicted.jpg" width="200" alt="Listen screen: 12% return, guaranteed, stamped Contradicted"> | <img src="docs/images/real-return.jpg" width="200" alt="Real return screen: 4.5% a year, not 12%"> |
+
+| **Ask:** the questions people forget | **Answer:** what the salesperson replied | **Share:** the Vaada Receipt | **Five languages:** here in Hindi |
+|:---:|:---:|:---:|:---:|
+| <img src="docs/images/ask.jpg" width="200" alt="Ask before you sign, with the button Ask it for me"> | <img src="docs/images/conversation.jpg" width="200" alt="VaadaCheck asked: Is this an FD or insurance? They said: It is an insurance plan sir"> | <img src="docs/images/receipt.jpg" width="200" alt="Vaada Receipt screen with a promise stamped Contradicted"> | <img src="docs/images/hindi.jpg" width="200" alt="The verdict screen in Hindi"> |
+
+Real screens from our test phone, with our invented sample paper.
+
 ## Try it in 2 minutes (for judges)
 
 You need an Android phone with **Android 12 or newer** and a 64-bit ARM processor (almost every phone sold in the last few years).
