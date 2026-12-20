@@ -367,5 +367,9 @@ Built in this order, each tested on my phone with the demo check (section 16) be
 6. **Five languages:** Hindi, English, Bengali, Kannada, Marathi for screens and speech, for both the customer and the salesperson. Papers: English, Hindi and Marathi only, because ML Kit text recognition cannot read Bengali or Kannada script. Translations must be checked by a native speaker.
 
 7. **Real papers in Try a sample (20 Dec):** the user can pick any of the 8 public papers from point 3 and test them with Listen. The PDFs go in the app but stay out of git.
+8. **Online and offline AI (20 Dec):** with internet, a free online AI (Groq) helps. Offline or in airplane mode, Gemma on the phone takes over by itself. The user must say yes to online AI once, and the salesperson is told. Names, addresses and ID numbers are held back. This changes "nothing leaves the phone" in section 11: it is still true offline, or when the user says no. Fixed rules still decide every stamp.
+9. **Open a whole PDF (20 Dec):** pick a PDF on the phone; all pages are read.
+10. **Important questions (20 Dec):** a list for this paper. The app asks one aloud when tapped, or by itself when the talk goes quiet and the user forgot.
+11. **The conversation in the receipt (20 Dec):** questions, answers, the paper's lines, and the important questions nobody asked.
 
 Not possible, explained to me: training ML Kit, fine-tuning Gemma before the deadline, and voice-based speaker recognition.

@@ -40,11 +40,18 @@ object AiTasks {
      */
     private val aboutTheProduct = Regex(
         "(?i)\\bpolic(y|ies)\\b|premium|\\bdeposits?\\b|interest|\\brates?\\b|charge|\\bfees?\\b|penalt|\\btax|bonus|benefit|surrender|lock[- ]?in|withdraw|matur|\\bterm|" +
-            "\\byears?\\b|\\bmonths?\\b|\\bdays?\\b|guarantee|\\brisk|market[- ](risk|value|linked)|\\bfund|\\bcover|claim|death|\\bloan|cancel|free[- ]?look|renew|\\bpa(y|id)|" +
-            "amount|refund|condition|exclu|sum assured|\\binsurance\\b|dicgc|return|₹|%|" +
+            "guarantee|\\brisk|market[- ](risk|value|linked)|\\bfund|\\bcover|claim|death|\\bloan|cancel|free[- ]?look|renew|" +
+            "refund|condition|exclu|sum assured|\\binsurance\\b|dicgc|return|" +
             "(?<![\\p{L}\\p{M}])(बीमा|विमा|प्रीमियम|हप्त|ब्याज|व्याज|शुल्क|जुर्मान|गारंटी|जोखिम|जोखीम|निकास|रक्कम|अवधि|मुदत|परिपक्व|" +
-            "(जमा|ठेव|दर|दंड|लाभ|वर्ष|साल|माह|दिन|हमी|ऋण|कर्ज|राशि)(ें|ों|े|ा)?(?![\\p{L}\\p{M}]))",
+            "(जमा|ठेव|दर|दंड|लाभ|हमी|ऋण|कर्ज)(ें|ों|े|ा)?(?![\\p{L}\\p{M}]))",
     )
+    // These are also in a nominee table ("Ravi Kumar 45 years 100%"), so they count only in a real sentence.
+    private val maybeProduct = Regex("(?i)\\b(years?|months?|days?|amount|pay|paid)\\b|₹|%|वर्ष|साल|माह|दिन|राशि")
+    private val plainWord = Regex("(?<![\\p{L}\\p{M}])[\\p{Ll}\\p{Lo}][\\p{L}\\p{M}]+")
+
+    private fun isAboutTheProduct(text: String) = aboutTheProduct.containsMatchIn(text) ||
+        (maybeProduct.containsMatchIn(text) && plainWord.findAll(text).count() >= 5)
+
     // Account, card, Aadhaar and phone numbers, however they are spaced. Amounts have commas, dates are shorter.
     private val longNumber = Regex("(?<!\\d)\\d(?:[ ()./\u00A0–-]{0,3}\\d){8,}(?!\\d)")
     // Passport, voter ID, licence, customer ID, IFSC: letters and digits in one long word.
@@ -65,7 +72,7 @@ object AiTasks {
         // The value of a label like "Nominee" is often on the next line, so that line stays on the phone too.
         val hidden = lines.indices.filter { personal.containsMatchIn(lines[it].text) }.flatMap { listOf(lines[it], lines.getOrNull(it + 1)) }.toSet()
         for (l in (first + lines).distinct()) {
-            if (l in hidden || personal.containsMatchIn(l.text) || !aboutTheProduct.containsMatchIn(l.text)) continue
+            if (l in hidden || personal.containsMatchIn(l.text) || !isAboutTheProduct(l.text)) continue
             val text = hidePersonal(l.text)
             if (out.length + text.length + 1 > maxChars) break
             out.append(text).append('\n')

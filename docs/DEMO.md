@@ -16,6 +16,8 @@ Do these once, while the phone is still online:
 - [ ] Turn on **airplane mode**, and check that Wi-Fi is off too. Keep the airplane icon visible when you film.
 - [ ] Open the app fresh: swipe it away from recent apps, then open it. It starts on Home.
 
+If the app asks about **online AI**, answer it before you film. The demo is in airplane mode, so it is not used.
+
 Gemma does not need to be on. The demo promises are caught by the fixed rules in half a second.
 
 ## The 90 seconds
@@ -30,6 +32,10 @@ Gemma does not need to be on. The demo promises are caught by the fixed rules in
 | 1:10 | The judge taps **I don't confirm**. | | The red button is ticked. |
 | 1:15 | Tap **Share PDF**. Pick an app. | "This receipt goes to her son, before she signs." | The share sheet with `vaada-receipt.pdf`. |
 | 1:25 | Press Back until the paper screen ("This is NOT an FD"), then tap **Delete everything**. | "And everything is gone from the phone." | Home. |
+
+## If a judge asks about the questions or the AI (30 seconds, not part of the 90)
+
+On Listen, scroll to **Ask before you sign** and tap **Ask it for me**: the phone asks the next important question aloud, and the reply goes into the receipt. With the switch on, it asks by itself after about 12 quiet seconds. If that gets in the way of your 90 seconds, turn the switch off in the practice run. For the AI, open **AI helper** on Home.
 
 ## If a judge asks about languages (20 seconds, not part of the 90)
 

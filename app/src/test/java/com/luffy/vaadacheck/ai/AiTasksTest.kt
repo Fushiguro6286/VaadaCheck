@@ -27,8 +27,9 @@ class AiTasksTest {
             "Flat 4, Shanti Nagar", "Pune", "Account No 4455", "Policy number: 77881", "नाम: कमला देवी", "कमला देवी",
             "Policy holder Ravi Kumar", "Depositor Ravi Kumar", "Life Assured Ravi Kumar", "New Market, Pune", "दरबार गली", "दिनेश कुमार",
             "Nominee", "पता: 12 गांधी रोड", "Pune 411001",
+            "Nominee details", "Sl Name Age Share", "Ravi Kumar 45 years 100%", "Sita Devi, 41 years, sister, 50%", "रवि कुमार 45 वर्ष 100%",
         )
-        val product = listOf("Policy term: 20 years", "Premium allocation charge: 5%", "ब्याज दर: 7.1%")
+        val product = listOf("Policy term: 20 years", "Premium allocation charge: 5%", "ब्याज दर: 7.1%", "You get 90% of it back after 5 full years")
         val lines = (person + product).mapIndexed { i, t -> DocLine(i, t) }
         assertEquals(product.joinToString("\n", postfix = "\n"), AiTasks.paperText(lines, 1000))
         assertTrue(AiTasks.paperText(paper, 200).length <= 200)

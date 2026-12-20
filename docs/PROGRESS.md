@@ -109,6 +109,12 @@ Update this after every step, so a new session can continue.
   - Weak proof: on Ujjivan "any time" is contradicted with a line about Recurring Deposits only. The bank does limit early closure, but that line is not the best one.
   - Not tested: a spoken sentence with these papers. "12% guaranteed" is Not found on all of them, because their first 10 pages do not say "not guaranteed".
   - The papers belong to the banks and insurers: the user should decide whether the submitted APK may contain them. To leave them out, empty the `papers` folder and build again.
+- **Additions 8 to 11 (20 Dec, user request, spec 19):** online AI (Groq) with Gemma as the offline one, Open a PDF, important questions with Ask it for me and auto-ask, the conversation in the receipt. Version 1.1 (code 2). **154 tests, 154 pass.** Debug and signed release build OK. **NOT run on any phone or emulator yet** (the emulator would not start on this laptop), so no screen of these additions has been looked at.
+  - `ai/OnlineAi.kt` (HttpsURLConnection, 4 s / 8 s timeouts, next model on 429), `ai/AiTasks.kt` (what may go out, checks on what comes back), `ai/GemmaDownload.kt` (DownloadManager, 2,481,831,936 bytes, pinned commit), `ui/AiScreen.kt`. Key: `GROQ_API_KEY` in `local.properties`, empty = online AI not set up.
+  - Free plan limits (Groq docs, 20 Dec): per model 10 requests a minute and 100 a day, shared by everyone using the APK.
+  - What goes out is an allow list (lines about the product) after a block list (names, addresses, IDs, and the line after such a label). Tests in `AiTasksTest`.
+  - Gemma is now on by default when its file is there. It is loaded only while Listen is open and online AI is not in use.
+  - **Not tested:** a real Groq call, the Gemma download in the app, every new screen, 200% text, the voice asking by itself, the new receipt.
 - `scripts/demo-check.py [runs]`: the spec-16 demo on the phone with the sentence typed, in airplane mode. Run it after every change.
 - **Step 8 (18 Dec):** README, PRIVACY, DEMO, CREDITS; fresh-clone build.
   - `README.md` (what it does, build, first run, Gemma setup, measured numbers, layout, limits), `docs/PRIVACY.md` (spec 11 in simple English), `docs/DEMO.md` (prep checklist, 90-second table, backups if something goes wrong, what was and was not tested).
@@ -122,11 +128,14 @@ Has Android System Intelligence (`com.google.android.as`) with an on-device spee
 `android install` does not exist in CLI 1.0: use `adb install -r` or `android run --apks=...`.
 
 ## Next
+- **Test additions 8 to 11 on the phone**, then `python scripts/demo-check.py 5`, then build the release APK for the judges.
+- User: make a Groq key, put it in `local.properties`, switch on Zero Data Retention, **delete the key after the event**.
+- User: team names in the pitch deck and `docs/VIDEO_SCRIPTS.md`; film both videos.
 - **Native speakers check `core/Translations.kt`** (spec 19, addition 6), one person per language.
 - The new release APK is not on the phone. Installing it needs an uninstall of the debug app, which also deletes the 2.5 GB Gemma file: ask the user first. Then run `python scripts/demo-check.py 5`.
 - Step 3 checkpoint still open: user prints `samples/sample-life.pdf`, scans it, and checks the answer and page.
 - User: TalkBack pass by ear (step 7). Back up `vaadacheck-release.jks` and its password.
-- User: rehearse the demo with the sentence spoken out loud (`docs/DEMO.md`); videos and pitch deck.
+- User: rehearse the demo with the sentence spoken out loud (`docs/DEMO.md`); videos.
 - Repo is public at https://github.com/Fushiguro6286/VaadaCheck (pushed 18 Dec, user decision). Push again only when the user asks.
 
 ## Open decisions
