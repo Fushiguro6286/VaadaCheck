@@ -1,5 +1,6 @@
 package com.luffy.vaadacheck.listen
 
+import com.luffy.vaadacheck.core.AiSource
 import com.luffy.vaadacheck.core.Promise
 import com.luffy.vaadacheck.core.PromiseFinder
 import com.luffy.vaadacheck.core.PromiseLog
@@ -7,8 +8,8 @@ import com.luffy.vaadacheck.core.PromiseType
 
 // Pure Kotlin, unit tested. Speech arrives as growing partial results, then one final result per sentence.
 
-/** [byAi]: found by Gemma, not by the fixed patterns. The fixed rules still decide its status. */
-data class HeardPromise(val id: Long, val promise: Promise, val byAi: Boolean = false)
+/** [byAi]: found by AI, not by the fixed patterns. The fixed rules still decide its status. */
+data class HeardPromise(val id: Long, val promise: Promise, val byAi: AiSource? = null)
 
 /** Turns partial and final speech into one list of promises, newest first, without duplicates. */
 class PromiseTracker {
@@ -39,10 +40,10 @@ class PromiseTracker {
         return new
     }
 
-    /** A promise Gemma found in a finished sentence where the patterns found nothing. Null if already heard. */
-    fun addFromAi(p: Promise): Long? {
+    /** A promise AI found in a finished sentence where the patterns found nothing. Null if already heard. */
+    fun addFromAi(p: Promise, source: AiSource): Long? {
         if (!log.accept(p)) return null
-        val h = HeardPromise(nextId++, p, byAi = true)
+        val h = HeardPromise(nextId++, p, byAi = source)
         heard = listOf(h) + heard
         return h.id
     }

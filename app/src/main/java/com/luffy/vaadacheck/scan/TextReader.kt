@@ -67,7 +67,7 @@ suspend fun <T> forEachPdfPage(
     }
 }
 
-/** Same as above for a PDF file; also used by the real-paper test on the phone. */
+/** Same as above for a PDF file: the user's own PDF, whole, and the real-paper test on the phone. */
 suspend fun <T> forEachPdfPage(
     file: File,
     maxPages: Int = Int.MAX_VALUE,

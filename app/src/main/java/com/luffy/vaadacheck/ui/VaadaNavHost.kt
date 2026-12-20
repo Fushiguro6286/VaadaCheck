@@ -4,9 +4,13 @@ import android.app.Activity
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
+import androidx.activity.result.contract.ActivityResultContracts.OpenDocument
 import androidx.activity.result.contract.ActivityResultContracts.StartIntentSenderForResult
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.NavHost
@@ -25,6 +29,7 @@ object Routes {
     const val RECEIPT = "receipt"
     const val DIAGNOSTICS = "diagnostics"
     const val LANGUAGE = "language"
+    const val AI = "ai"
 }
 
 @Composable
@@ -57,13 +62,36 @@ fun VaadaNavHost(session: SessionViewModel = viewModel()) {
         }
     }
 
+    val pdfLauncher = rememberLauncherForActivityResult(OpenDocument()) { uri ->
+        if (uri != null) {
+            session.readPdf(uri)
+            showPaper()
+        }
+    }
+
+    // Words may go to the online AI only after the user agreed, so the first paper or talk waits for that answer.
+    var afterAnswer by remember { mutableStateOf<(() -> Unit)?>(null) }
+    fun withAiAnswer(next: () -> Unit) {
+        if (session.mustAskAboutOnlineAi()) {
+            afterAnswer = next
+            nav.navigate(Routes.AI)
+        } else {
+            next()
+        }
+    }
+
     NavHost(navController = nav, startDestination = Routes.HOME) {
         composable(Routes.HOME) {
             HomeScreen(
-                onScan = startScan,
-                onListen = { nav.navigate(Routes.CONSENT) },
-                onSample = { nav.navigate(Routes.SAMPLE) },
+                onScan = { withAiAnswer(startScan) },
+                onListen = { withAiAnswer { nav.navigate(Routes.CONSENT) } },
+                onSample = { withAiAnswer { nav.navigate(Routes.SAMPLE) } },
+                onPdf = { withAiAnswer { pdfLauncher.launch(arrayOf("application/pdf")) } },
                 onLanguage = { nav.navigate(Routes.LANGUAGE) },
+                onAi = {
+                    afterAnswer = null
+                    nav.navigate(Routes.AI)
+                },
                 onDiagnostics = { nav.navigate(Routes.DIAGNOSTICS) },
             )
         }
@@ -72,6 +100,13 @@ fun VaadaNavHost(session: SessionViewModel = viewModel()) {
             LanguageScreen(onPick = {
                 session.setLanguage(it)
                 nav.popBackStack(Routes.HOME, inclusive = false)
+            })
+        }
+        composable(Routes.AI) {
+            AiScreen(session, onDone = {
+                nav.popBackStack(Routes.HOME, inclusive = false)
+                afterAnswer?.invoke()
+                afterAnswer = null
             })
         }
         composable(Routes.DIAGNOSTICS) { DiagnosticsScreen(session) }
@@ -83,8 +118,12 @@ fun VaadaNavHost(session: SessionViewModel = viewModel()) {
         }
         composable(Routes.PAPER) {
             val state by session.doc.collectAsStateWithLifecycle()
+            val important by session.important.collectAsStateWithLifecycle()
+            val aiOnline by session.aiOnline.collectAsStateWithLifecycle()
             PaperScreen(
                 state = state,
+                important = important,
+                aiOnline = aiOnline,
                 onScan = startScan,
                 onSample = { nav.navigate(Routes.SAMPLE) },
                 onListen = { nav.navigate(Routes.CONSENT) },
@@ -98,7 +137,9 @@ fun VaadaNavHost(session: SessionViewModel = viewModel()) {
         }
         // Consent is asked every time, before the microphone starts.
         composable(Routes.CONSENT) {
+            val aiOnline by session.aiOnline.collectAsStateWithLifecycle()
             ConsentScreen(
+                aiOnline = aiOnline,
                 onAgreed = { nav.navigate(Routes.LISTEN) { popUpTo(Routes.CONSENT) { inclusive = true } } },
                 onDecline = { nav.popBackStack() },
             )
@@ -112,8 +153,8 @@ fun VaadaNavHost(session: SessionViewModel = viewModel()) {
             )
         }
         composable(Routes.QUESTIONS) {
-            val doc by session.doc.collectAsStateWithLifecycle()
-            QuestionsScreen((doc as? DocState.Ready)?.facts)
+            val important by session.important.collectAsStateWithLifecycle()
+            QuestionsScreen(important)
         }
         composable(Routes.REAL_RETURN) {
             val doc by session.doc.collectAsStateWithLifecycle()
@@ -127,7 +168,8 @@ fun VaadaNavHost(session: SessionViewModel = viewModel()) {
         composable(Routes.RECEIPT) {
             val promises by session.promises.collectAsStateWithLifecycle()
             val confirmations by session.confirmations.collectAsStateWithLifecycle()
-            ReceiptScreen(session, promises, confirmations, onListen = { nav.navigate(Routes.CONSENT) })
+            val questions by session.questions.collectAsStateWithLifecycle()
+            ReceiptScreen(session, promises, confirmations, questions, onListen = { nav.navigate(Routes.CONSENT) })
         }
     }
 }

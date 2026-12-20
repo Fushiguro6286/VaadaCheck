@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -32,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -49,7 +51,15 @@ import com.luffy.vaadacheck.ui.theme.VaadaCheckTheme
 val FormShape = RoundedCornerShape(8.dp)
 
 @Composable
-fun HomeScreen(onScan: () -> Unit, onListen: () -> Unit, onSample: () -> Unit, onLanguage: () -> Unit = {}, onDiagnostics: () -> Unit = {}) {
+fun HomeScreen(
+    onScan: () -> Unit,
+    onListen: () -> Unit,
+    onSample: () -> Unit,
+    onPdf: () -> Unit = {},
+    onLanguage: () -> Unit = {},
+    onAi: () -> Unit = {},
+    onDiagnostics: () -> Unit = {},
+) {
     Column(Modifier.fillMaxSize().background(Paper)) {
         // Top: the question. Scrolls on its own, so the buttons stay under the thumb at 200% text.
         BoxWithConstraints(
@@ -90,13 +100,10 @@ fun HomeScreen(onScan: () -> Unit, onListen: () -> Unit, onSample: () -> Unit, o
                     )
                 }
                 SaidAndWritten(Modifier.padding(top = 28.dp, bottom = 12.dp))
-                // Out of the thumb panel on purpose: for the team and judges, not the main path.
-                TextButton(onClick = onDiagnostics, modifier = Modifier.heightIn(min = 56.dp), shape = FormShape) {
-                    Text(
-                        "Diagnostics",
-                        style = MaterialTheme.typography.bodyLarge.copy(textDecoration = TextDecoration.Underline),
-                        color = StampBlue,
-                    )
+                // Out of the thumb panel on purpose: settings, and numbers for the team and judges.
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    LinkButton(tr("AI helper"), onAi)
+                    LinkButton("Diagnostics", onDiagnostics)
                 }
             }
         }
@@ -105,18 +112,23 @@ fun HomeScreen(onScan: () -> Unit, onListen: () -> Unit, onSample: () -> Unit, o
         BottomPanel {
             MainButton(tr("Scan the paper"), R.drawable.ic_scan, onScan)
             SecondButton(tr("Listen to the promise"), onListen, R.drawable.ic_mic)
-            TextButton(
-                onClick = onSample,
-                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
-                shape = FormShape,
-            ) {
-                Text(
-                    tr("Try a sample"),
-                    style = MaterialTheme.typography.labelLarge.copy(textDecoration = TextDecoration.Underline),
-                    color = StampBlue,
-                )
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                LinkButton(tr("Open a PDF"), onPdf, Modifier.weight(1f))
+                LinkButton(tr("Try a sample"), onSample, Modifier.weight(1f))
             }
         }
+    }
+}
+
+@Composable
+private fun LinkButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    TextButton(onClick = onClick, modifier = modifier.heightIn(min = 56.dp), shape = FormShape) {
+        Text(
+            text,
+            style = MaterialTheme.typography.labelLarge.copy(textDecoration = TextDecoration.Underline),
+            color = StampBlue,
+            textAlign = TextAlign.Center,
+        )
     }
 }
 

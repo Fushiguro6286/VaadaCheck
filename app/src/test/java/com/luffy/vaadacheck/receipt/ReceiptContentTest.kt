@@ -2,8 +2,10 @@ package com.luffy.vaadacheck.receipt
 
 import com.luffy.vaadacheck.core.DocumentAnalyzer
 import com.luffy.vaadacheck.core.Fixtures
+import com.luffy.vaadacheck.core.PaperAnswer
 import com.luffy.vaadacheck.core.PromiseChecker
 import com.luffy.vaadacheck.core.PromiseFinder
+import com.luffy.vaadacheck.core.QuestionAnswerer
 import com.luffy.vaadacheck.core.formatYearlyRate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -40,6 +42,20 @@ class ReceiptContentTest {
         val text = ReceiptContent.build("now", facts, listOf(ReceiptItem(demo.first(), null))).joinToString("\n") { it.text }
         assertTrue(text.contains("was not asked."))
         assertFalse(text.contains("confirmed this promise"))
+    }
+
+    @Test
+    fun theConversationIsInTheReceipt() {
+        val q = "What do I get back if I stop after two years?"
+        val answer = QuestionAnswerer.answer(q, facts, Fixtures.SAMPLE_LIFE)
+        val text = ReceiptContent.build(
+            "now", facts, emptyList(),
+            questions = listOf(ReceiptQuestion(q, answer, byApp = true, reply = "Aapko sab paisa wapas milega"), ReceiptQuestion("Is there tax?", PaperAnswer(QuestionAnswerer.NOT_FOUND, null), byApp = false, reply = null)),
+            notAsked = listOf("What charges are cut from my money?"),
+        ).joinToString("\n") { it.text }
+        assertTrue(text, text.contains("VaadaCheck asked: “$q”\nThey said: “Aapko sab paisa wapas milega”\nWritten on page 5:"))
+        assertTrue(text, text.contains("You asked: “Is there tax?”\nNot found on the paper."))
+        assertTrue(text, text.contains("Important questions nobody asked\n- What charges are cut from my money?"))
     }
 
     @Test

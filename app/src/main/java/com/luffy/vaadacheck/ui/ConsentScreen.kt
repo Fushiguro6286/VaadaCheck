@@ -25,7 +25,7 @@ import com.luffy.vaadacheck.ui.theme.VaadaCheckTheme
  * microphone it offers typing instead.
  */
 @Composable
-fun ConsentScreen(onAgreed: () -> Unit, onDecline: () -> Unit) {
+fun ConsentScreen(aiOnline: Boolean, onAgreed: () -> Unit, onDecline: () -> Unit) {
     val context = LocalContext.current
     val askMic = rememberLauncherForActivityResult(RequestPermission()) { onAgreed() }
     FormPage(bottom = {
@@ -41,6 +41,13 @@ fun ConsentScreen(onAgreed: () -> Unit, onDecline: () -> Unit) {
             tr("VaadaCheck will listen to this conversation and write down promises. No audio is saved."),
             style = MaterialTheme.typography.headlineMedium,
         )
+        if (aiOnline) {
+            Spacer(Modifier.height(20.dp))
+            Text(
+                tr("There is internet, so the words, not the sound, also go to an online AI. Phone, account and ID numbers are hidden first."),
+                style = MaterialTheme.typography.bodyLarge,
+            )
+        }
         Spacer(Modifier.height(20.dp))
         Text(
             tr("Show this screen to the salesperson. Start only if they agree."),
@@ -51,4 +58,4 @@ fun ConsentScreen(onAgreed: () -> Unit, onDecline: () -> Unit) {
 
 @Preview(widthDp = 392, heightDp = 860, fontScale = 2f)
 @Composable
-private fun ConsentPreview() = VaadaCheckTheme { ConsentScreen({}, {}) }
+private fun ConsentPreview() = VaadaCheckTheme { ConsentScreen(aiOnline = true, {}, {}) }

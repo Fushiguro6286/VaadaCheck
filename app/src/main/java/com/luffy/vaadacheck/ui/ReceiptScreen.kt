@@ -50,7 +50,7 @@ import kotlinx.coroutines.launch
 
 /** Spec section 8, screen 8: the salesperson confirms or doesn't confirm each promise, then the PDF is shared. */
 @Composable
-fun ReceiptScreen(session: SessionViewModel, promises: List<CheckedPromise>, confirmations: Map<Long, Boolean>, onListen: () -> Unit) {
+fun ReceiptScreen(session: SessionViewModel, promises: List<CheckedPromise>, confirmations: Map<Long, Boolean>, questions: List<AnsweredQuestion>, onListen: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var failed by remember { mutableStateOf(false) }
@@ -100,6 +100,13 @@ fun ReceiptScreen(session: SessionViewModel, promises: List<CheckedPromise>, con
                     ChoiceButton(tr("I don't confirm"), selected = answer == false, color = Contradicted) { session.confirm(item.id, false) }
                 }
             }
+        }
+        if (questions.isNotEmpty()) {
+            Spacer(Modifier.height(32.dp))
+            Text(tr("Questions and answers"), style = MaterialTheme.typography.headlineMedium, modifier = Modifier.semantics { heading() })
+            Spacer(Modifier.height(8.dp))
+            Text(tr("These are in the PDF too."), style = MaterialTheme.typography.bodyLarge)
+            questions.reversed().forEach { QuestionCard(it, onRemove = null) }
         }
     }
 }

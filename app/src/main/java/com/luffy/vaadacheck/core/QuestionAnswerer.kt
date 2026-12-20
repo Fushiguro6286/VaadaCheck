@@ -3,12 +3,32 @@ package com.luffy.vaadacheck.core
 /** What the paper says about a question. [line] is null when nothing on the paper answers it. */
 data class PaperAnswer(val words: String, val line: DocLine?)
 
-/** The three questions to ask (spec section 8, screen 6). English here; the screen shows tr() of each. */
-val QUESTIONS = listOf(
-    "Is this an FD or insurance?",
-    "For how many years must I pay?",
-    "What do I get back if I stop after two years?",
+/** What a question is about. Each topic points at one fact or one kind of line on the paper. */
+enum class Topic { INSURED, CANCEL, LEAVING, CHARGES, RETURNS, NOMINEE, COVER, PAY_YEARS, MATURITY, YEARLY, POLICY_YEARS, PRODUCT }
+
+/** A question every customer should ask before signing. [text] is English; the screen shows tr() of it. */
+data class KeyQuestion(val text: String, val topic: Topic)
+
+private val WHAT_IS_IT = KeyQuestion("Is this an FD or insurance?", Topic.PRODUCT)
+private val FOR_INSURANCE = listOf(
+    WHAT_IS_IT,
+    KeyQuestion("For how many years must I pay?", Topic.PAY_YEARS),
+    KeyQuestion("What do I get back if I stop after two years?", Topic.LEAVING),
+    KeyQuestion("Is the return guaranteed, and where is it written?", Topic.RETURNS),
+    KeyQuestion("What charges are cut from my money?", Topic.CHARGES),
+    KeyQuestion("If I change my mind, how many days do I have to cancel?", Topic.CANCEL),
 )
+private val FOR_FD = listOf(
+    WHAT_IS_IT,
+    KeyQuestion("What is the interest rate, and is it fixed?", Topic.RETURNS),
+    KeyQuestion("What is the penalty if I break this FD early?", Topic.LEAVING),
+    KeyQuestion("Is this deposit insured by DICGC?", Topic.INSURED),
+    KeyQuestion("Who is the nominee on this form?", Topic.NOMINEE),
+)
+val ALL_KEY_QUESTIONS = (FOR_INSURANCE + FOR_FD).distinct()
+
+/** Without a clear FD paper the insurance list is asked: it holds the questions that protect the customer. */
+fun keyQuestions(type: DocType?): List<KeyQuestion> = if (type == DocType.FD) FOR_FD else FOR_INSURANCE
 
 /**
  * Answers the customer's own question from the paper (spec section 19). Fixed rules only.
@@ -25,8 +45,17 @@ object QuestionAnswerer {
     private const val W = "[\\p{L}\\p{M}]*"
     private fun words(w: String) = Regex(TextNormalizer.clean("$L($w)$R"))
 
+    private val insured = words("dicgc|डीआईसीजीसी|डीआयसीजीसी|ডিআইসিজিসি|ಡಿಐಸಿಜಿಸಿ")
+    private val mindChange = words(
+        "free[- ]?look|cooling[- ]?off|chang(e|ed) my mind|mann? badal[a-z]*|फ्री[- ]?लुक|मन बदल$W|इरादा बदल$W|विचार बदल$W|" +
+            "মত বদল$W|মন বদল$W|ফ্রি[- ]?লুক|ಮನಸ್ಸು ಬದಲ$W|ಫ್ರೀ[- ]?ಲುಕ್",
+    )
+    private val charges = words(
+        "charges?|fees?|commission|deducted|shulk|चार्ज$W|शुल्क$W|फीस|कमीशन|कमिशन|कटौती|চার্জ$W|ফি|কমিশন|ಶುಲ್ಕ$W|ಚಾರ್ಜ್$W|ಕಮಿಷನ್",
+    )
+    private val nominee = words("nominee|nomination|नॉमिनी|नामांकित$W|वारस$W|নমিনি$W|ನಾಮಿನಿ$W")
     private val leaving = words(
-        "stop|stopping|withdraw|withdrawal|surrender|lock[- ]?in|close|cancel|break|take (my |the )?money (out|back)|get (my |the )?money back|" +
+        "penalty|मोड$W|दंड|जुर्माना|জরিমানা|ದಂಡ$W|stop|stopping|withdraw|withdrawal|surrender|lock[- ]?in|close|cancel|break|take (my |the )?money (out|back)|get (my |the )?money back|" +
             "beech me(in)?|bich me(in)?|band|nikaal[a-z]*|nikal[a-z]*|tod(na|ni|ne|un|du|de|o)|" +
             "बीच में|बंद|निकाल[\\p{L}\\p{M}]*|तोड[\\p{L}\\p{M}]*|लॉक[- ]?इन|विड्रॉ|सरेंडर|कैंसल|" +
             "काढ$W|मध्येच|थांब$W|रद्द|বন্ধ|তুল$W|তোলা|মাঝখানে|ভাঙ$W|বাতিল|লক[- ]?ইন|" +
@@ -57,24 +86,75 @@ object QuestionAnswerer {
         "is (this|it|that)|what is this|or|ya|kya|hai|really|या|क्या|है|आहे|की|का|काय|কি|কী|না|নাকি|এটা|এটি|ಇದು|ಏನು|ಅಥವಾ",
     )
 
+    // Lines of the paper, in the languages papers are read in: English, Hindi, Marathi.
+    private val chargesLine = words("charges?|fees?|commission|deducted|deductions?|शुल्क|प्रभार|कटौती|कमीशन|कमिशन")
+    private val cancelLine = words("free[- ]?look|cooling[- ]?off|फ्री[- ]?लुक|निःशुल्क अवलोकन")
+    private val nomineeLine = words("nominees?|nomination|नॉमिनी|नामिती|नामांकन|नामनिर्देशन|नामांकित$W")
+    private val insuredLine = words("dicgc|deposit insurance")
+
+    /** A sentence only counts as a question when it sounds like one: the salesperson uses the same words to sell. */
+    private val questionWords = words(
+        "what|which|how|when|who|whose|why|is (it|this|that|there|the)|are (there|the|you)|can (i|we)|will (i|it|you)|do (i|we|you)|does (it|this)|" +
+            "kya|kitn[a-z]*|kab|kaun|kaise|kyun?|क्या|कितन$W|कब|कौन|कैसे|क्यों|काय|का|किती|कधी|कोण$W|कसे|" +
+            "কি|কী|কত$W|কবে|কে|কোন|কেন|ಏನು|ಎಷ್ಟು|ಯಾವಾಗ|ಯಾರು|ಯಾವ$W|ಹೇಗೆ|ಏಕೆ",
+    )
+
+    private fun topic(q: String): Topic? {
+        fun asks(r: Regex) = r.containsMatchIn(q)
+        return when {
+            asks(insured) -> Topic.INSURED
+            asks(mindChange) -> Topic.CANCEL
+            asks(leaving) -> Topic.LEAVING
+            asks(charges) -> Topic.CHARGES
+            asks(returns) -> Topic.RETURNS
+            asks(nominee) -> Topic.NOMINEE
+            asks(cover) -> Topic.COVER
+            asks(howLong) && asks(pay) -> Topic.PAY_YEARS
+            asks(howMuch) && asks(receive) -> Topic.MATURITY
+            asks(howMuch) && asks(pay) -> Topic.YEARLY
+            asks(howLong) -> Topic.POLICY_YEARS
+            asks(product) && asks(whatIsIt) -> Topic.PRODUCT
+            else -> null
+        }
+    }
+
+    private fun clean(question: String) = PromiseFinder.markFd(TextNormalizer.normalize(question))
+
+    fun topicOf(question: String): Topic? = topic(clean(question))
+
+    /** The topic of a question heard in the conversation, or null when the sentence is not a question. */
+    fun topicAsked(sentence: String): Topic? =
+        if ('?' in sentence || questionWords.containsMatchIn(TextNormalizer.normalize(sentence))) topicOf(sentence) else null
+
     fun answer(question: String, facts: DocumentFacts?, lines: List<DocLine> = emptyList()): PaperAnswer {
         if (facts == null) return PaperAnswer(NO_DOCUMENT, null)
-        val q = PromiseFinder.markFd(TextNormalizer.normalize(question))
-        fun asks(r: Regex) = r.containsMatchIn(q)
+        val q = clean(question)
         fun quote(line: DocLine?) = line?.let { PaperAnswer(PAPER_SAYS, it) } ?: PaperAnswer(NOT_FOUND, null)
+        fun having(r: Regex) = lines.filter { r.containsMatchIn(TextNormalizer.normalize(it.text)) }
 
-        return when {
-            asks(leaving) -> quote(facts.lockIn ?: facts.freeWithdrawal)
-            asks(returns) -> quote(facts.notGuaranteed ?: facts.guaranteedRate?.source)
-            asks(cover) -> quote(facts.lifeCover)
-            asks(howLong) && asks(pay) ->
-                facts.paymentYears?.let { PaperAnswer(mustPayFor(it.value), it.source) } ?: quote(null)
-            asks(howMuch) && asks(receive) -> quote(facts.maturityAmount?.source)
-            asks(howMuch) && asks(pay) -> quote(facts.yearlyPayment?.source)
-            asks(howLong) -> quote(facts.policyYears?.source)
-            asks(product) && asks(whatIsIt) -> PaperAnswer(facts.type.verdict(), facts.typeEvidence.firstOrNull())
-            else -> quote(lineWithEveryWord(q, lines))
+        return when (topic(q)) {
+            Topic.INSURED -> quote(having(insuredLine).firstOrNull())
+            Topic.CANCEL -> quote(having(cancelLine).firstOrNull())
+            Topic.LEAVING -> quote(facts.lockIn ?: facts.freeWithdrawal)
+            // A line with a number says more about charges than a heading does.
+            Topic.CHARGES -> quote(having(chargesLine).let { all -> all.firstOrNull { l -> l.text.any(Char::isDigit) } ?: all.firstOrNull() })
+            Topic.RETURNS -> quote(facts.notGuaranteed ?: facts.guaranteedRate?.source)
+            Topic.NOMINEE -> quote(having(nomineeLine).firstOrNull())
+            Topic.COVER -> quote(facts.lifeCover)
+            Topic.PAY_YEARS -> facts.paymentYears?.let { PaperAnswer(mustPayFor(it.value), it.source) } ?: quote(null)
+            Topic.MATURITY -> quote(facts.maturityAmount?.source)
+            Topic.YEARLY -> quote(facts.yearlyPayment?.source)
+            Topic.POLICY_YEARS -> quote(facts.policyYears?.source)
+            Topic.PRODUCT -> PaperAnswer(facts.type.verdict(), facts.typeEvidence.firstOrNull())
+            null -> quote(lineWithEveryWord(q, lines))
         }
+    }
+
+    /** Lines that share words with the question, best first. The AI on the phone can only read a few lines. */
+    fun nearbyLines(question: String, lines: List<DocLine>, max: Int): List<DocLine> {
+        val important = importantWords(clean(question))
+        return lines.map { l -> TextNormalizer.normalize(l.text).let { n -> l to important.count { it.containsMatchIn(n) } } }
+            .filter { it.second > 0 }.sortedByDescending { it.second }.take(max).map { it.first }
     }
 
     // Question words and small words that say nothing about the subject.
@@ -98,10 +178,13 @@ object QuestionAnswerer {
     ).flatMap { (english, said) -> said.split(' ').map { TextNormalizer.clean(it) to english } }.toMap()
     private val token = Regex("[\\p{L}\\p{M}\\d]+")
 
-    private fun lineWithEveryWord(q: String, lines: List<DocLine>): DocLine? {
-        val important = token.findAll(q).map { it.value }.filter { it !in small && it.length > 1 }
+    private fun importantWords(q: String): List<Regex> =
+        token.findAll(q).map { it.value }.filter { it !in small && it.length > 1 }
             .map { w -> (printedAs[w] ?: w).let { if (it.length > 4) it.removeSuffix("s") else it } }.distinct()
             .map { Regex(L + Regex.escape(it)) }.toList()
+
+    private fun lineWithEveryWord(q: String, lines: List<DocLine>): DocLine? {
+        val important = importantWords(q)
         if (important.isEmpty()) return null
         return lines.firstOrNull { l -> TextNormalizer.normalize(l.text).let { n -> important.all { it.containsMatchIn(n) } } }
     }

@@ -109,11 +109,11 @@ fun DiagnosticsScreen(session: SessionViewModel) {
         }
 
         Spacer(Modifier.height(36.dp))
-        Text("Extra AI check (Gemma)", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.semantics { heading() })
+        Text("Offline AI (Gemma)", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.semantics { heading() })
         Spacer(Modifier.height(12.dp))
         Text(
-            "Gemma runs on this phone, with no internet. It looks only at finished sentences the fixed patterns did not understand. " +
-                "It can suggest a promise; the same fixed rules still decide the stamp. The app works fully with it off.",
+            "Gemma runs on this phone, with no internet. It looks only at finished sentences and questions the fixed rules did not understand. " +
+                "It can suggest; the same fixed rules still decide the stamp. The app works fully with it off.",
             style = MaterialTheme.typography.bodyLarge,
         )
         Spacer(Modifier.height(16.dp))
@@ -128,7 +128,7 @@ fun DiagnosticsScreen(session: SessionViewModel) {
             horizontalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Text(
-                if (gemmaOn) "Extra AI check is on" else "Extra AI check is off",
+                if (gemmaOn) "Offline AI is on" else "Offline AI is off",
                 style = MaterialTheme.typography.titleLarge,
                 modifier = Modifier.weight(1f),
             )
@@ -137,13 +137,13 @@ fun DiagnosticsScreen(session: SessionViewModel) {
         Spacer(Modifier.height(16.dp))
         val file = session.gemma.modelFile
         val status = when {
-            !file.isFile -> "The Gemma file (${file.name}) is not on this phone yet. The team copies it into the app's files folder with adb."
+            !file.isFile -> "The Gemma file (${file.name}) is not on this phone yet. Download it in AI helper on the Home screen."
             gemmaState is GemmaState.Ready -> (gemmaState as GemmaState.Ready).let {
                 "Loaded on the ${it.backend} in ${seconds(it.loadMs)}."
             }
             gemmaState == GemmaState.Loading -> "Loading Gemma."
             gemmaState == GemmaState.Failed -> "Gemma could not start on this phone. The app keeps working without it."
-            gemmaOn -> "Gemma file found (${String.format(Locale.US, "%.1f", file.length() / 1e9)} GB). It loads when you open Listen."
+            gemmaOn -> "Gemma file found (${String.format(Locale.US, "%.1f", file.length() / 1e9)} GB). It loads when you open Listen without internet."
             else -> "Gemma file found (${String.format(Locale.US, "%.1f", file.length() / 1e9)} GB). Switch on to use it."
         }
         Text(status, style = MaterialTheme.typography.bodyLarge, color = Ink)
@@ -156,5 +156,22 @@ fun DiagnosticsScreen(session: SessionViewModel) {
                 style = MaterialTheme.typography.bodyLarge,
             )
         }
+
+        Spacer(Modifier.height(36.dp))
+        Text("Online AI (Groq)", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.semantics { heading() })
+        Spacer(Modifier.height(12.dp))
+        val aiOnline by session.aiOnline.collectAsStateWithLifecycle()
+        Text(
+            when {
+                !session.onlineAiConfigured -> "No key in this build, so online AI is off."
+                aiOnline -> "In use now: there is internet and you said yes."
+                else -> "Not in use now: no internet, or you said no."
+            } + if (numbers.onlineReplies + numbers.onlineFailed > 0) {
+                " Replies: ${numbers.onlineReplies}. No reply: ${numbers.onlineFailed}. Last one: ${numbers.onlineLastMs?.let(::seconds)}."
+            } else {
+                ""
+            },
+            style = MaterialTheme.typography.bodyLarge,
+        )
     }
 }

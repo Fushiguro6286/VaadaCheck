@@ -1,5 +1,6 @@
 package com.luffy.vaadacheck.listen
 
+import com.luffy.vaadacheck.core.AiSource
 import com.luffy.vaadacheck.core.PromiseType.GUARANTEED_RETURN
 import com.luffy.vaadacheck.core.PromiseType.LIKE_FD
 import org.junit.Assert.assertEquals
@@ -56,9 +57,9 @@ class PromiseTrackerTest {
     fun aiPromiseIsMarkedAndNotAddedTwice() {
         val t = PromiseTracker()
         val p = com.luffy.vaadacheck.core.Promise(com.luffy.vaadacheck.core.PromiseType.WITHDRAW_ANYTIME, "paisa kabhi bhi nikaal lo", null, null)
-        val id = t.addFromAi(p)
-        assertTrue(id != null && t.heard.single().byAi)
-        assertTrue(t.addFromAi(p) == null)
+        val id = t.addFromAi(p, AiSource.ONLINE)
+        assertTrue(id != null && t.heard.single().byAi == AiSource.ONLINE)
+        assertTrue(t.addFromAi(p, AiSource.ONLINE) == null)
         assertTrue(t.heard.size == 1)
     }
 }

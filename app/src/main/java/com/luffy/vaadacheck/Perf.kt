@@ -19,6 +19,9 @@ data class PerfNumbers(
     val gemmaRejected: Int = 0,
     val gemmaSkipped: Int = 0,
     val gemmaLastMs: Long? = null,
+    val onlineReplies: Int = 0,
+    val onlineFailed: Int = 0,
+    val onlineLastMs: Long? = null,
 )
 
 object Perf {

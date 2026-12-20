@@ -15,8 +15,12 @@ android {
         applicationId = "com.luffy.vaadacheck"
         minSdk = 31
         targetSdk = 37
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 2
+        versionName = "1.1"
+
+        // The key for the online AI (spec section 11). Empty without local.properties: the app then works offline only.
+        val local = Properties().apply { rootProject.file("local.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) } }
+        buildConfigField("String", "GROQ_API_KEY", "\"${local.getProperty("GROQ_API_KEY", "").trim()}\"")
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -52,6 +56,7 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 }
 

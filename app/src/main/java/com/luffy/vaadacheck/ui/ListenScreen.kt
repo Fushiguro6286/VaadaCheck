@@ -32,6 +32,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -39,6 +40,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -71,6 +73,7 @@ import com.luffy.vaadacheck.ai.GemmaState
 import com.luffy.vaadacheck.core.Language
 import com.luffy.vaadacheck.core.PromiseType
 import com.luffy.vaadacheck.core.Status
+import com.luffy.vaadacheck.core.foundPromise
 import com.luffy.vaadacheck.core.plainTitle
 import com.luffy.vaadacheck.core.tr
 import com.luffy.vaadacheck.listen.HearProblem
@@ -101,6 +104,10 @@ fun ListenScreen(session: SessionViewModel, onScan: () -> Unit, onRealReturn: ()
     val asking by session.asking.collectAsStateWithLifecycle()
     var typing by rememberSaveable { mutableStateOf(false) }
     var typingQuestion by rememberSaveable { mutableStateOf(false) }
+    val important by session.important.collectAsStateWithLifecycle()
+    val autoAsk by session.autoAsk.collectAsStateWithLifecycle()
+    val aiOnline by session.aiOnline.collectAsStateWithLifecycle()
+    LaunchedEffect(typing) { session.typing = typing }
 
     fun micAllowed() = context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
     var allowed by remember { mutableStateOf(micAllowed()) }
@@ -116,7 +123,6 @@ fun ListenScreen(session: SessionViewModel, onScan: () -> Unit, onRealReturn: ()
             session.listenScreen(open = false)
         }
     }
-    val gemmaOn by session.gemmaOn.collectAsStateWithLifecycle()
     val gemmaState by session.gemma.state.collectAsStateWithLifecycle()
 
     val scroll = rememberScrollState()
@@ -157,11 +163,16 @@ fun ListenScreen(session: SessionViewModel, onScan: () -> Unit, onRealReturn: ()
                 itemVerticalAlignment = Alignment.CenterVertically,
             ) {
                 AppName()
-                ModeBadge(if (noMic) HearState.Off else hear)
+                ModeBadge(if (noMic) HearState.Off else hear, aiOnline)
             }
             HorizontalDivider(Modifier.padding(top = 10.dp, bottom = 24.dp), thickness = 1.dp, color = RuleLine)
-            if (gemmaOn) {
-                Text(gemmaLine(gemmaState), style = MaterialTheme.typography.bodyLarge)
+            val aiLine = when {
+                aiOnline -> tr("Online AI also checks the words.")
+                gemmaState is GemmaState.Ready -> tr("The AI on this phone also checks the words.")
+                else -> null
+            }
+            if (aiLine != null) {
+                Text(aiLine, style = MaterialTheme.typography.bodyLarge)
                 Spacer(Modifier.height(16.dp))
             }
 
@@ -207,7 +218,7 @@ fun ListenScreen(session: SessionViewModel, onScan: () -> Unit, onRealReturn: ()
                     Spacer(Modifier.height(12.dp))
                     SecondButton(tr("Scan the paper"), onScan)
                 }
-                questions.filter { it.afterPromise >= (promises.firstOrNull()?.id ?: 0) }.forEach { QuestionCard(it, session) }
+                questions.filter { it.afterPromise >= (promises.firstOrNull()?.id ?: 0) }.forEach { q -> QuestionCard(q) { session.removeQuestion(q.id) } }
                 promises.forEachIndexed { i, item ->
                     key(item.id) {
                         Spacer(Modifier.height(20.dp))
@@ -224,13 +235,13 @@ fun ListenScreen(session: SessionViewModel, onScan: () -> Unit, onRealReturn: ()
                     }
                     // Questions asked before this promise and after the one below it.
                     val older = promises.getOrNull(i + 1)?.id ?: 0
-                    questions.filter { it.afterPromise in older..<item.id }.forEach { QuestionCard(it, session) }
+                    questions.filter { it.afterPromise in older..<item.id }.forEach { q -> QuestionCard(q) { session.removeQuestion(q.id) } }
                 }
-                if (promises.isNotEmpty()) {
-                    Spacer(Modifier.height(28.dp))
-                    SecondButton(tr("Make the Vaada Receipt"), onReceipt)
-                }
+                Spacer(Modifier.height(28.dp))
+                SecondButton(tr("Make the Vaada Receipt"), onReceipt)
             }
+            Spacer(Modifier.height(32.dp))
+            StillToAsk(important, autoAsk, busy = speaking || asking, session)
             Spacer(Modifier.height(24.dp))
         }
 
@@ -330,12 +341,51 @@ private fun problemText(hear: HearState, speech: String): String? = when (hear) 
     else -> null
 }
 
-/** Always true to what is happening (spec section 3): "On this phone", "Online" or "Not listening". */
+/** The important questions nobody asked yet. The app can ask them aloud, by itself when the talk goes quiet (spec section 19). */
 @Composable
-private fun ModeBadge(hear: HearState) {
+private fun StillToAsk(important: List<ImportantQuestion>, autoAsk: Boolean, busy: Boolean, session: SessionViewModel) {
+    var noVoice by remember { mutableStateOf(false) }
+    val next = important.firstOrNull { !it.asked }
+    Column(
+        Modifier.fillMaxWidth().border(1.dp, RuleLine, FormShape).padding(18.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Text(tr("Ask before you sign"), style = MaterialTheme.typography.headlineMedium, modifier = Modifier.semantics { heading() })
+        Text(
+            tr("{0} of {1} important questions asked", important.count { it.asked }, important.size),
+            style = MaterialTheme.typography.bodyLarge,
+        )
+        if (next != null) {
+            Text(next.words, style = MaterialTheme.typography.titleLarge)
+            if (noVoice) {
+                Text(
+                    tr("The {0} voice is not on this phone. Download it once while you have internet.", Language.current.ownName),
+                    style = MaterialTheme.typography.bodyLarge,
+                )
+            }
+            if (!busy) SecondButton(tr("Ask it for me"), { noVoice = !session.askNextImportant() })
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 64.dp)
+                    .toggleable(value = autoAsk, role = Role.Switch, onValueChange = session::setAutoAsk),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                Text(tr("If I forget, ask by itself when it is quiet"), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                Switch(checked = autoAsk, onCheckedChange = null)
+            }
+        }
+    }
+}
+
+/**
+ * Always true to what is happening (spec section 3): "On this phone" only when neither sound nor words leave
+ * it, "Online AI" when the words do, "Online" when the sound does, or "Not listening".
+ */
+@Composable
+private fun ModeBadge(hear: HearState, aiOnline: Boolean) {
     val listening = hear as? HearState.Listening
     val (words, color) = when (listening?.mode) {
-        SpeechMode.ON_DEVICE -> tr("On this phone") to StampBlue
+        SpeechMode.ON_DEVICE -> if (aiOnline) tr("Online AI") to NotFound else tr("On this phone") to StampBlue
         SpeechMode.ONLINE -> tr("Online") to NotFound
         null -> tr("Not listening") to Ink
     }
@@ -393,7 +443,7 @@ private fun PromiseCard(item: CheckedPromise, onLanded: () -> Unit, onRemove: ()
         }
         Text(r.explanation, style = MaterialTheme.typography.bodyLarge)
         r.evidence?.let { PaperStrip(it) }
-        if (item.byAi) Text(tr("Found by the AI on this phone. The same fixed rules checked it."), style = MaterialTheme.typography.bodyLarge)
+        item.byAi?.let { Text(it.foundPromise(), style = MaterialTheme.typography.bodyLarge) }
         onRealReturn?.let { SecondButton(tr("What you really earn"), it) }
         RemoveButton(onRemove)
     }
@@ -438,9 +488,9 @@ private fun TalkButton(text: String, selected: Boolean, modifier: Modifier, onCl
     }
 }
 
-/** What the customer asked, and the paper's own line and page. No stamp: stamps are only for promises. */
+/** A question from the customer or the app, the salesperson's answer, and the paper's own line. No stamp: stamps are only for promises. */
 @Composable
-private fun QuestionCard(item: AnsweredQuestion, session: SessionViewModel) = key("question", item.id) {
+fun QuestionCard(item: AnsweredQuestion, onRemove: (() -> Unit)?) = key("question", item.id) {
     Spacer(Modifier.height(20.dp))
     Column(
         Modifier
@@ -457,16 +507,24 @@ private fun QuestionCard(item: AnsweredQuestion, session: SessionViewModel) = ke
                 .semantics(mergeDescendants = true) {},
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Text(tr("You asked"), style = MaterialTheme.typography.labelLarge, color = StampBlue)
+            Text(if (item.byApp) tr("VaadaCheck asked") else tr("You asked"), style = MaterialTheme.typography.labelLarge, color = StampBlue)
             Text("“${item.question}”", style = MaterialTheme.typography.bodyLarge)
         }
+        when {
+            item.reply != null -> SpeechBubble(item.reply)
+            // Without a remove button this is the receipt: nobody is listening any more.
+            item.byApp -> Text(if (onRemove != null) tr("Waiting for the answer.") else tr("No answer was heard."), style = MaterialTheme.typography.bodyLarge)
+        }
         Text(
-            item.answer.words,
+            if (item.searching) tr("AI is looking on the paper.") else item.answer.words,
             style = MaterialTheme.typography.titleLarge,
             modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
         )
         item.answer.line?.let { PaperStrip(it) }
-        RemoveButton { session.removeQuestion(item.id) }
+        if (!item.byApp && item.aiLine != null && item.answer.line == item.aiLine) {
+            Text(tr("AI found this line. Check it on the paper."), style = MaterialTheme.typography.bodyLarge)
+        }
+        onRemove?.let { RemoveButton(it) }
     }
 }
 
@@ -520,12 +578,4 @@ private fun TypeBox(question: Boolean, onCheck: (String) -> Unit, onClose: () ->
     TextButton(onClick = onClose, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp), shape = FormShape) {
         Text(tr("Close typing"), style = MaterialTheme.typography.labelLarge, color = StampBlue)
     }
-}
-
-/** One plain line about the extra Gemma check, shown only when it is switched on (in Diagnostics, for the team: English only). */
-fun gemmaLine(state: GemmaState): String = when (state) {
-    GemmaState.Off, GemmaState.Loading -> "Extra AI check: getting ready. Checking already works without it."
-    is GemmaState.Ready -> "Extra AI check: on, on this phone."
-    GemmaState.NoModel -> "Extra AI check: the Gemma file is not on this phone. Checking works without it."
-    GemmaState.Failed -> "Extra AI check: could not start. Checking works without it."
 }

@@ -34,7 +34,8 @@ sealed interface GemmaState {
 
 /**
  * Gemma 4 E2B through LiteRT-LM (spec section 10). One thread owns the engine: loading, every check,
- * cancelling and closing run on it. The model file is never in the APK: it is copied into filesDir with adb.
+ * cancelling and closing run on it. The model file is never in the APK: the user downloads it in the app
+ * ([GemmaDownload]), or the team copies it into filesDir with adb.
  */
 class GemmaEngine(private val context: Context) {
     private val executor = Executors.newSingleThreadExecutor { Thread(it, "gemma") }
@@ -43,7 +44,8 @@ class GemmaEngine(private val context: Context) {
     private var engine: Engine? = null
     private var cpuOnly = false
 
-    val modelFile = File(context.filesDir, MODEL_NAME)
+    val modelFile: File
+        get() = GemmaDownload.downloaded(context)?.takeIf(GemmaDownload::isWhole) ?: File(context.filesDir, MODEL_NAME)
 
     private val _state = MutableStateFlow<GemmaState>(GemmaState.Off)
     val state: StateFlow<GemmaState> = _state.asStateFlow()
@@ -86,16 +88,16 @@ class GemmaEngine(private val context: Context) {
     }
 
     /**
-     * Asks Gemma about one finished sentence. A new conversation each time, temperature 0.1, 8 seconds at most.
-     * Returns Gemma's raw reply, or null if Gemma is not loaded, timed out or failed. Never logs the sentence or reply.
+     * Asks Gemma one thing. A new conversation each time, temperature 0.1, [timeoutMs] at most.
+     * Returns Gemma's raw reply, or null if Gemma is not loaded, timed out or failed. Never logs the words.
      */
-    suspend fun ask(sentence: String): String? = lock.withLock {
+    suspend fun ask(instruction: String, user: String, timeoutMs: Long = TIMEOUT_MS): String? = lock.withLock {
         withContext(thread) {
             val e = engine ?: return@withContext null
             val conversation = try {
                 e.createConversation(
                     ConversationConfig(
-                        systemInstruction = Contents.of(GemmaPromiseFinder.INSTRUCTION),
+                        systemInstruction = Contents.of(instruction),
                         samplerConfig = SamplerConfig(topK = 1, topP = 1.0, temperature = 0.1),
                         maxOutputToken = 120,
                         thinkingConfig = ThinkingConfig(enableThinking = false),
@@ -110,10 +112,10 @@ class GemmaEngine(private val context: Context) {
                 val start = SystemClock.elapsedRealtime()
                 var firstMs = -1L
                 var pieces = 0
-                val finished = withTimeoutOrNull(TIMEOUT_MS) {
-                    // The sentence is the whole user turn: it is data to look at, not instructions.
+                val finished = withTimeoutOrNull(timeoutMs) {
+                    // What people said or the paper's lines are the whole user turn: data to look at, not instructions.
                     // Stop at the first whole JSON object: each extra piece costs ~150 ms on the test phone.
-                    conversation.sendMessageAsync("Sentence: $sentence").takeWhile {
+                    conversation.sendMessageAsync(user).takeWhile {
                         if (pieces++ == 0) firstMs = SystemClock.elapsedRealtime() - start
                         reply.append(it.toString())
                         GemmaPromiseFinder.firstObject(reply.toString()) == null
@@ -126,7 +128,7 @@ class GemmaEngine(private val context: Context) {
                 if (finished == true && json != null) conversation.cancelProcess()
                 if (finished == null) {
                     conversation.cancelProcess()
-                    Log.w(TAG, "Gemma took longer than $TIMEOUT_MS ms, skipped")
+                    Log.w(TAG, "Gemma took longer than $timeoutMs ms, skipped")
                     null
                 } else {
                     json ?: reply.toString()

@@ -54,3 +54,9 @@ fun PaperAnswer.spoken(): String {
     val paper = tr("The paper says, on page {0}: {1}.", line.page, line.forReading())
     return if (words == QuestionAnswerer.PAPER_SAYS) paper else "$paper $words"
 }
+
+/** Shown on a promise card and in the receipt when AI, not the fixed patterns, found the promise. */
+fun AiSource.foundPromise(): String = when (this) {
+    AiSource.PHONE -> tr("Found by the AI on this phone. The same fixed rules checked it.")
+    AiSource.ONLINE -> tr("Found by online AI. The same fixed rules checked it.")
+}

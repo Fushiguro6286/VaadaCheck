@@ -35,3 +35,6 @@ data class Promise(
 enum class Status { WRITTEN, NOT_FOUND, CONTRADICTED }
 
 data class CheckResult(val promise: Promise, val status: Status, val evidence: DocLine?, val explanation: String)
+
+/** Which AI helped: the one on this phone or the online one. Neither ever decides a status. */
+enum class AiSource { PHONE, ONLINE }

@@ -32,7 +32,7 @@ class LanguagesTest {
         val call = Regex("(?<![A-Za-z])tr\\(\\s*\"((?:[^\"\\\\]|\\\\.)*)\"")
         root.walk().filter { it.extension == "kt" && it.name !in setOf("Translations.kt", "Language.kt") }
             .flatMap { f -> call.findAll(f.readText()).map { it.groupValues[1].replace("\\\"", "\"").replace("\\n", "\n") } }
-            .toSet() + QUESTIONS
+            .toSet() + ALL_KEY_QUESTIONS.map { it.text }
     }
 
     @Test
@@ -169,11 +169,12 @@ class LanguagesTest {
     // ------------------------------------------------------------ what the customer asks
 
     @Test
-    fun theThreeQuestionsGiveTheSameLineInEveryLanguage() {
+    fun importantQuestionsGiveTheSameLineInEveryLanguage() {
         val facts = DocumentAnalyzer.analyze(Fixtures.SAMPLE_LIFE)
-        QUESTIONS.forEach { q ->
+        ALL_KEY_QUESTIONS.forEach { (q, topic) ->
             val expected = QuestionAnswerer.answer(q, facts, Fixtures.SAMPLE_LIFE).line
-            assertTrue(q, expected != null)
+            assertEquals(q, topic, QuestionAnswerer.topicAsked(q))
+            others.forEach { lang -> assertEquals("$lang: $q", topic, QuestionAnswerer.topicAsked(inLanguage(lang) { tr(q) })) }
             others.forEach { lang ->
                 val asked = inLanguage(lang) { tr(q) }
                 assertEquals("$lang: $asked", expected, QuestionAnswerer.answer(asked, facts, Fixtures.SAMPLE_LIFE).line)

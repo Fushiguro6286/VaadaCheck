@@ -24,9 +24,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
-import com.luffy.vaadacheck.core.DocumentFacts
 import com.luffy.vaadacheck.core.Language
-import com.luffy.vaadacheck.core.QUESTIONS
 import com.luffy.vaadacheck.core.QuestionAnswerer
 import com.luffy.vaadacheck.core.tr
 import com.luffy.vaadacheck.listen.openVoiceDownload
@@ -35,7 +33,7 @@ import com.luffy.vaadacheck.ui.theme.RuleLine
 
 /** Spec section 8, screen 6. Answered by the same rules as the customer's own questions. */
 @Composable
-fun QuestionsScreen(facts: DocumentFacts?) {
+fun QuestionsScreen(questions: List<ImportantQuestion>) {
     val context = LocalContext.current
     var ready by remember { mutableStateOf<Boolean?>(null) } // null: still starting
     var speaking by remember { mutableStateOf(false) }
@@ -63,7 +61,6 @@ fun QuestionsScreen(facts: DocumentFacts?) {
         }
     }
 
-    val qa = QUESTIONS.map { tr(it) to QuestionAnswerer.answer(it, facts) }
     FormPage(bottom = {
         when {
             speaking -> MainButton(tr("Stop reading")) { tts.value?.stop() }
@@ -78,7 +75,8 @@ fun QuestionsScreen(facts: DocumentFacts?) {
             ready == null -> Text(tr("Getting Read aloud ready."), style = MaterialTheme.typography.bodyLarge)
             else -> MainButton(tr("Read aloud")) {
                 // The question, then the answer in words. The quoted paper lines are on screen.
-                val text = qa.mapIndexed { i, (q, a) ->
+                val text = questions.mapIndexed { i, item ->
+                    val (q, a) = item
                     tr("Question {0}. {1} {2}", i + 1, q, a.words) + " " + (a.line?.text?.takeIf { a.words == QuestionAnswerer.PAPER_SAYS } ?: "")
                 }.joinToString(" ")
                 tts.value?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "questions")
@@ -91,7 +89,8 @@ fun QuestionsScreen(facts: DocumentFacts?) {
             tr("Ask the salesperson these questions. Under each one is what the paper says."),
             style = MaterialTheme.typography.bodyLarge,
         )
-        qa.forEach { (question, answer) ->
+        questions.forEach { item ->
+            val (question, answer) = item
             Spacer(Modifier.height(24.dp))
             Column(
                 Modifier.fillMaxWidth().border(1.dp, RuleLine, FormShape).padding(18.dp),
@@ -100,6 +99,7 @@ fun QuestionsScreen(facts: DocumentFacts?) {
                 Text(question, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.semantics { heading() })
                 Text(answer.words, style = MaterialTheme.typography.bodyLarge)
                 answer.line?.let { PaperStrip(it) }
+                if (item.suggested) Text(tr("Online AI suggested this question because of this line."), style = MaterialTheme.typography.bodyLarge)
             }
         }
     }

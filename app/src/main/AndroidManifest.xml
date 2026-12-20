@@ -7,6 +7,10 @@
     <!-- Two pulses when a promise is contradicted. A normal permission: no dialog. -->
     <uses-permission android:name="android.permission.VIBRATE" />
 
+    <!-- Online AI and the one-time download of the offline AI. Normal permissions: no dialog. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+
     <!-- Needed from Android 11 to reach the phone's speech recognition service (SpeechRecognizer docs). -->
     <queries>
         <intent>

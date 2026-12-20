@@ -3,7 +3,7 @@ package com.luffy.vaadacheck.ai
 import com.luffy.vaadacheck.core.Promise
 import com.luffy.vaadacheck.core.PromiseType
 
-// Pure Kotlin, unit tested. Gemma only suggests a promise; this file decides if the suggestion is usable.
+// Pure Kotlin, unit tested. The AI (Gemma on the phone, or the online one) only suggests a promise; this file decides if the suggestion is usable.
 
 object GemmaPromiseFinder {
     /** Spec section 10, word for word. The sentence goes in the user turn, as data. */
@@ -57,7 +57,6 @@ object GemmaPromiseFinder {
 /**
  * Parses one flat JSON object whose values are strings, numbers, true/false or null.
  * Returns null for anything else, including nested objects and text around the object.
- * shortcut: no \u escapes in strings; Gemma's replies here have none, and a reply with one is just rejected.
  */
 internal object FlatJson {
     fun parse(s: String): Map<String, Any?>? {
@@ -75,6 +74,10 @@ internal object FlatJson {
                         '"', '\\', '/' -> b.append(e)
                         'n' -> b.append('\n')
                         't' -> b.append('\t')
+                        'u' -> {
+                            b.append((s.substring(i, minOf(i + 4, s.length)).takeIf { it.length == 4 }?.toIntOrNull(16) ?: return null).toChar())
+                            i += 4
+                        }
                         else -> return null
                     }
                     else -> b.append(c)

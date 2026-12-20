@@ -71,6 +71,34 @@ class QuestionAnswererTest {
     fun noPaperYet() = assertEquals(PaperAnswer(QuestionAnswerer.NO_DOCUMENT, null), QuestionAnswerer.answer("Is this an FD?", null))
 
     @Test
+    fun linesForTheNewImportantQuestions() {
+        val paper = listOf(
+            "Policy administration charges", "Premium allocation charge: 5% of the premium", "Free look period: 30 days from receipt",
+            "Nominee: to be filled in", "Deposits are insured by DICGC up to 5 lakh rupees",
+        ).mapIndexed { i, t -> DocLine(i + 1, t) }
+        val facts = DocumentAnalyzer.analyze(paper)
+        fun page(q: String) = QuestionAnswerer.answer(q, facts, paper).line?.page
+        assertEquals("a line with a number beats a heading", 2, page("What charges are cut from my money?"))
+        assertEquals(3, page("If I change my mind, how many days do I have to cancel?"))
+        assertEquals(4, page("Who is the nominee on this form?"))
+        assertEquals(5, page("Is this deposit insured by DICGC?"))
+    }
+
+    @Test
+    fun aPromiseIsNotAQuestion() {
+        listOf("Sir, 12% guaranteed milega.", "You can withdraw any time, no charges.", "सर 12% गारंटीड मिलेगा", "Sirf teen saal paisa bharna hai.")
+            .forEach { assertNull(it, QuestionAnswerer.topicAsked(it)) }
+        assertEquals(Topic.RETURNS, QuestionAnswerer.topicAsked("Guarantee hai kya"))
+        assertEquals(Topic.PAY_YEARS, QuestionAnswerer.topicAsked("कितने साल पैसा देना है"))
+    }
+
+    @Test
+    fun questionsFitTheKindOfPaper() {
+        assertTrue(keyQuestions(DocType.FD).any { it.topic == Topic.INSURED } && keyQuestions(DocType.FD).none { it.topic == Topic.PAY_YEARS })
+        assertEquals(keyQuestions(DocType.INSURANCE), keyQuestions(null))
+    }
+
+    @Test
     fun readAloud() {
         assertEquals("The paper says, on page 3: Premium payment term: 10 years. You must pay every year for 10 years.", onLife("How many years must I pay?").spoken())
         assertEquals("The paper says, on page 5: ${life.first { "guaranteed" in it.text }.text}", onLife("Is it guaranteed?").spoken())

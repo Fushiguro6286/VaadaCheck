@@ -5,6 +5,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -77,6 +78,8 @@ fun PaperScreen(
     onDeleteEverything: () -> Unit,
     onQuestions: () -> Unit = {},
     onRealReturn: () -> Unit = {},
+    important: List<ImportantQuestion> = emptyList(),
+    aiOnline: Boolean = false,
 ) {
     val buttons = @Composable {
         when (state) {
@@ -102,10 +105,12 @@ fun PaperScreen(
     // While reading there is nothing to press, so no button panel.
     FormPage(bottom = buttons.takeIf { state !is DocState.Reading }) {
         when (state) {
-            is DocState.Reading -> Reading(state)
+            is DocState.Reading -> Reading(state, aiOnline)
             is DocState.Ready -> {
                 Verdict(state.facts, state.pages)
                 Spacer(Modifier.height(28.dp))
+                AskBeforeSigning(important)
+                Spacer(Modifier.height(20.dp))
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     SecondButton(tr("Questions to ask"), onQuestions)
                     SecondButton(tr("What you really earn"), onRealReturn)
@@ -119,6 +124,10 @@ fun PaperScreen(
                 tr("The pages could not be read."),
                 tr("Scan the paper again. If it keeps happening, try a sample to check the app works."),
             )
+            DocState.Locked -> Problem(
+                tr("This PDF is locked with a password."),
+                tr("Open it in your PDF app with the password and take it as a printout. Then scan the printed pages here."),
+            )
             DocState.ScannerUnavailable -> Problem(
                 tr("The scanner did not open."),
                 tr("The scanner comes with Google Play services. Connect to the internet once so the phone can download it, then try again. You can try a sample without it."),
@@ -129,7 +138,7 @@ fun PaperScreen(
 }
 
 @Composable
-private fun Reading(state: DocState.Reading) {
+private fun Reading(state: DocState.Reading, aiOnline: Boolean) {
     val words = if (state.total > 0) tr("Reading page {0} of {1}", state.page, state.total) else tr("Reading the paper")
     Text(
         words,
@@ -147,7 +156,29 @@ private fun Reading(state: DocState.Reading) {
         LinearProgressIndicator(modifier = bar, color = StampBlue, trackColor = FormBlue)
     }
     Spacer(Modifier.height(24.dp))
-    Text(tr("The words are read on this phone. Nothing is sent anywhere."), style = MaterialTheme.typography.bodyLarge)
+    Text(
+        if (aiOnline) {
+            tr("The words are read on this phone. Then online AI looks for questions to ask. Phone, account and ID numbers are hidden first.")
+        } else {
+            tr("The words are read on this phone. Nothing is sent anywhere.")
+        },
+        style = MaterialTheme.typography.bodyLarge,
+    )
+}
+
+/** The questions in short, right under the verdict. The answers from the paper are one tap away. */
+@Composable
+private fun AskBeforeSigning(important: List<ImportantQuestion>) {
+    Text(tr("Ask before you sign"), style = MaterialTheme.typography.headlineMedium, modifier = Modifier.semantics { heading() })
+    Spacer(Modifier.height(12.dp))
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        important.forEachIndexed { i, q ->
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("${i + 1}.", style = MaterialTheme.typography.titleLarge, color = StampBlue)
+                Text(q.words, style = MaterialTheme.typography.bodyLarge)
+            }
+        }
+    }
 }
 
 @Composable

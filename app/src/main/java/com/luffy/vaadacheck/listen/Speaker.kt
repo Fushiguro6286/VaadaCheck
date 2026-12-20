@@ -53,14 +53,16 @@ class Speaker(context: Context, private val onSpeaking: (Boolean) -> Unit) {
         }
     }
 
-    /** Main thread only. Stays silent if the phone has no voice for the chosen language: the words are on the screen. */
-    fun say(text: String) {
-        if (!ready || !tts.speakIn(Language.current)) return
+    /** Main thread only. False and silent if the phone has no voice for the chosen language: the words are on the screen. */
+    fun say(text: String): Boolean {
+        if (!ready || !tts.speakIn(Language.current)) return false
         if (pending == 0) onSpeaking(true)
         pending++
         if (tts.speak(text, TextToSpeech.QUEUE_ADD, null, "reply$pending") != TextToSpeech.SUCCESS) {
             if (--pending == 0) onSpeaking(false)
+            return false
         }
+        return true
     }
 
     fun stop() {
