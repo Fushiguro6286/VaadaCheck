@@ -21,11 +21,24 @@ class AiTasksTest {
     }
 
     @Test
-    fun linesWithSomebodysDetailsAreLeftOut() {
-        val lines = listOf(DocLine(1, "Customer Name: Kamala Devi"), DocLine(1, "Address: 12 MG Road"), DocLine(2, "Nominee Name"), DocLine(2, "Ravi Kumar"), DocLine(2, "Account No 4455"), DocLine(1, "Policy term: 20 years"))
-        assertEquals("Policy term: 20 years\n", AiTasks.paperText(lines, 1000))
+    fun onlyLinesAboutTheProductGoOnline() {
+        val person = listOf(
+            "Customer Name: Kamala Devi", "Name: Kamala Devi", "Nominee: Ravi Kumar", "Full Name", "Kamala Devi", "Address: 12 MG Road",
+            "Flat 4, Shanti Nagar", "Pune", "Account No 4455", "Policy number: 77881", "नाम: कमला देवी", "कमला देवी",
+        )
+        val product = listOf("Policy term: 20 years", "Premium allocation charge: 5%", "ब्याज दर: 7.1%")
+        val lines = (person + product).mapIndexed { i, t -> DocLine(i, t) }
+        assertEquals(product.joinToString("\n", postfix = "\n"), AiTasks.paperText(lines, 1000))
         assertTrue(AiTasks.paperText(paper, 200).length <= 200)
         assertTrue("lines near the question come first", AiTasks.paperText(paper, 1000, listOf(lockIn)).startsWith(lockIn.text))
+    }
+
+    @Test
+    fun sentencesWithSomebodysDetailsStayOnThePhone() {
+        listOf("My account number is 4455", "मेरा नाम कमला है", "Aapka OTP bataiye", "Write your address here", "Mera naam Kamala hai")
+            .forEach { assertFalse(it, AiTasks.mayGoOnline(it)) }
+        listOf("It is government backed, nothing can go wrong", "इसमें कोई जोखिम नहीं है", "What happens to the bonus?")
+            .forEach { assertTrue(it, AiTasks.mayGoOnline(it)) }
     }
 
     @Test

@@ -283,9 +283,9 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
         loadOrReleaseGemma()
     }
 
-    /** One question to whichever AI is in use. [user] gives each AI its own text: Gemma can only read a little. */
-    private suspend fun askAi(instruction: String, user: (AiSource) -> String, timeoutMs: Long = GemmaEngine.TIMEOUT_MS): Pair<String, AiSource>? {
-        if (aiOnline.value) {
+    /** One question to whichever AI is in use. [user] gives each AI its own text: Gemma can only read a little. [spoken]: what a person said or typed. */
+    private suspend fun askAi(instruction: String, user: (AiSource) -> String, spoken: String, timeoutMs: Long = GemmaEngine.TIMEOUT_MS): Pair<String, AiSource>? {
+        if (aiOnline.value && AiTasks.mayGoOnline(spoken)) {
             val start = SystemClock.elapsedRealtime()
             val reply = onlineAi.ask(instruction, user(AiSource.ONLINE))
             Perf.update {
@@ -469,6 +469,7 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
                     val paper = if (ai == AiSource.ONLINE) AiTasks.paperText(lines, ONLINE_PAPER_CHARS, near) else AiTasks.paperText(near, PHONE_PAPER_CHARS)
                     AiTasks.question(q, paper)
                 },
+                spoken = q,
                 timeoutMs = 20_000,
             )
             change(id) { it.copy(searching = false, aiLine = reply?.let { (words, _) -> AiTasks.readLine(words, lines) }) }
@@ -528,7 +529,7 @@ class SessionViewModel(app: Application) : AndroidViewModel(app) {
         val start = SystemClock.elapsedRealtime()
         val (reply, source) = askAi(GemmaPromiseFinder.INSTRUCTION, { ai ->
             "Sentence: " + if (ai == AiSource.ONLINE) AiTasks.hidePersonal(sentence) else sentence
-        }) ?: (null to null)
+        }, spoken = sentence) ?: (null to null)
         if (askedIn != session) return@launch
         val ms = SystemClock.elapsedRealtime() - start
         val verdict = reply?.let { GemmaPromiseFinder.read(GemmaPromiseFinder.firstObject(it) ?: it, sentence) }

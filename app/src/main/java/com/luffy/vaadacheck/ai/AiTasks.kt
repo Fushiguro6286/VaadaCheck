@@ -25,18 +25,34 @@ object AiTasks {
             "Reply with JSON only: {\"q1\": \"...\", \"quote1\": \"...\", \"q2\": \"...\", \"quote2\": \"...\", \"q3\": \"...\", \"quote3\": \"...\"}\n" +
             "Each quote is the line of the paper the question is about, copied exactly. Use null for questions you do not need."
 
-    /** Lines that hold somebody's details have nothing to do with promises, so they never leave the phone. */
+    /** Words about a person, on a paper or in speech. Such a line or sentence never leaves the phone. */
     private val personal = Regex(
-        "(?i)(customer|applicant|depositor|holder|nominee|proposer|father|mother|spouse)('?s)? name|name of|address|date of birth|\\bdob\\b|mobile|phone|e-?mail|aadhaar|passport|voter|driving licen[cs]e|" +
-            "\\bpan\\b|(customer|account|a/c|policy|application|proposal|client|folio|cif) ?(id|no|number)\\b|signature|" +
-            "नाम|पता|जन्म|मोबाइल|आधार|पासपोर्ट|खाता (संख्या|क्रमांक)",
+        "(?i)(customer|applicant|depositor|holder|nominee|proposer|father|mother|spouse|my|his|her)('?s)? name|\\bname( of)?\\b ?[:-]|^(full )?name\\b|" +
+            "(nominee|life assured|insured|proposer|holder|depositor|applicant|signature) ?[:-]|" +
+            "address|date of birth|\\bdob\\b|mobile|phone|e-?mail|aadhaar|aadhar|passport|voter|driving licen[cs]e|\\bpan\\b|" +
+            "(customer|account|a/c|policy|application|proposal|client|folio|cif) ?(id|no|number)\\b|\\b(otp|pin|password|naam)\\b|" +
+            "नाम|पता |जन्म|मोबाइल|आधार|पासपोर्ट|खाता|खाते|ओटीपी|নাম|ঠিকানা|মোবাইল|আধার|ಹೆಸರು|ವಿಳಾಸ|ಮೊಬೈಲ್|ಆಧಾರ್",
+    )
+
+    /**
+     * Only lines about the product go online. A list of what to send is safer than a list of what to hide: a name
+     * or an address alone on its line matches nothing here.
+     */
+    private val aboutTheProduct = Regex(
+        "(?i)polic|premium|deposit|interest|\\brates?\\b|charge|\\bfees?\\b|penalt|\\btax|bonus|benefit|surrender|lock[- ]?in|withdraw|matur|\\bterm|" +
+            "\\byears?\\b|\\bmonths?\\b|\\bdays?\\b|guarantee|\\brisk|market|\\bfund|\\bcover|claim|death|\\bloan|cancel|free[- ]?look|renew|\\bpa(y|id)|" +
+            "amount|refund|condition|exclu|assured|insur|dicgc|return|₹|%|" +
+            "बीमा|विमा|प्रीमियम|हप्त|जमा|ठेव|ब्याज|व्याज|दर|शुल्क|जुर्मान|दंड|लाभ|वर्ष|साल|माह|दिन|गारंटी|हमी|जोखिम|जोखीम|निकास|ऋण|कर्ज|राशि|रक्कम|अवधि|मुदत|परिपक्व",
     )
     // Account, card, Aadhaar and phone numbers, however they are spaced. Amounts have commas, dates are shorter.
-    private val longNumber = Regex("(?<!\\d)\\d(?:[ ./-]{0,3}\\d){8,}(?!\\d)")
+    private val longNumber = Regex("(?<!\\d)\\d(?:[ ()./\u00A0–-]{0,3}\\d){8,}(?!\\d)")
     // Passport, voter ID, licence, customer ID, IFSC: letters and digits in one long word.
     private val mixedId = Regex("\\b(?=[A-Za-z]*\\d)(?=\\d*[A-Za-z])[A-Za-z\\d]{8,}\\b")
     private val email = Regex("\\S+@\\S+")
     private val pan = Regex("\\b[A-Za-z]{5}[ -]?\\d{4}[ -]?[A-Za-z]\\b")
+
+    /** False for a sentence or question with somebody's details: it stays on the phone. */
+    fun mayGoOnline(spoken: String) = !personal.containsMatchIn(spoken)
 
     /** Hides numbers and addresses that identify a person. Used on everything sent to the online AI. */
     fun hidePersonal(text: String): String =
@@ -44,14 +60,9 @@ object AiTasks {
 
     /** The paper as plain lines for the AI, [first] lines first, up to [maxChars]. */
     fun paperText(lines: List<DocLine>, maxChars: Int, first: List<DocLine> = emptyList()): String {
-        // A label alone on its line ("Customer Name") has the detail on the next one.
-        val hidden = lines.withIndex().filter { (_, l) -> personal.containsMatchIn(l.text) }.flatMap { (i, l) ->
-            val labelOnly = l.text.none(Char::isDigit) && l.text.substringAfter(':', "").isBlank() && l.text.trim().split(' ').size <= 4
-            if (labelOnly) listOfNotNull(l, lines.getOrNull(i + 1)) else listOf(l)
-        }.toSet()
         val out = StringBuilder()
         for (l in (first + lines).distinct()) {
-            if (l in hidden) continue
+            if (personal.containsMatchIn(l.text) || !aboutTheProduct.containsMatchIn(l.text)) continue
             val text = hidePersonal(l.text)
             if (out.length + text.length + 1 > maxChars) break
             out.append(text).append('\n')
