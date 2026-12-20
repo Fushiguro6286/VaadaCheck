@@ -120,7 +120,8 @@ Update this after every step, so a new session can continue.
   - **Test mistake:** `appops RECORD_AUDIO ignore` does not mute the on-device recognizer, so a few sentences from the room went to Groq as text. Test online AI only after Stop listening.
   - Gemma offline: 2 of 3 unusual promises found, last check 6.1 s, the first after loading went over the 8 s limit and was skipped. Memory 1.35 GB. Do not read the screen while measuring: it slows Gemma.
   - `demo-check.py` used to tap the words "I don't confirm" in the instructions, not the button. Now it taps the button and checks that it is ticked.
-  - **Not tested:** real speech with the new features, the whole 2.6 GB download inside the app (started and stopped at 2%), a locked PDF, the new screens in the other four languages, the 1.1 release APK on a phone.
+  - **Not tested:** real speech with the new features, the whole 2.6 GB download inside the app (started and stopped at 2%), a locked PDF, the new screens in the other four languages.
+  - **Release APK 1.1 (the file for judges) on the phone, 20 Dec:** installed fresh, same checksum as `release/VaadaCheck-1.1.apk`, demo check **5 of 5** in airplane mode.
   - Looks only: while the app asks a question aloud, the box says "Reading aloud what the paper says".
 - `scripts/demo-check.py [runs]`: the spec-16 demo on the phone with the sentence typed, in airplane mode. Run it after every change.
 - **Step 8 (18 Dec):** README, PRIVACY, DEMO, CREDITS; fresh-clone build.
@@ -135,11 +136,10 @@ Has Android System Intelligence (`com.google.android.as`) with an on-device spee
 `android install` does not exist in CLI 1.0: use `adb install -r` or `android run --apks=...`.
 
 ## Next
-- Install the 1.1 release APK on the phone and run `python scripts/demo-check.py 5`.
 - User: switch on Zero Data Retention in Groq, and **delete the key after the event**.
 - User: team names in the pitch deck and `docs/VIDEO_SCRIPTS.md`; film both videos.
 - **Native speakers check `core/Translations.kt`** (spec 19, addition 6), one person per language.
-- The new release APK is not on the phone. Installing it needs an uninstall of the debug app, which also deletes the 2.5 GB Gemma file: ask the user first. Then run `python scripts/demo-check.py 5`.
+- The phone now has the 1.1 release APK, without Gemma. To get it: AI helper, Download the offline AI (2.6 GB).
 - Step 3 checkpoint still open: user prints `samples/sample-life.pdf`, scans it, and checks the answer and page.
 - User: TalkBack pass by ear (step 7). Back up `vaadacheck-release.jks` and its password.
 - User: rehearse the demo with the sentence spoken out loud (`docs/DEMO.md`); videos.

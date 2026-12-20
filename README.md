@@ -16,7 +16,7 @@ Team Luffy · iQOO Builders Cup, Round 2 · FinTech and Commerce
 You need an Android phone with **Android 12 or newer** and a 64-bit ARM processor (almost every phone sold in the last few years).
 
 1. Copy `VaadaCheck-1.1.apk` to the phone and open it. Android asks you to allow installing from this source: allow it.
-2. Open VaadaCheck. Tap **Try a sample**, then **Sample Life**. You see: **This is NOT an FD. It is insurance.**
+2. Open VaadaCheck. Tap **Try a sample**. The first time, with internet, the app asks if it may use online AI: pick either, the demo works both ways. Then tap **Sample Life**. You see: **This is NOT an FD. It is insurance.**
 3. Tap **Listen to the promise**, then **Salesperson agrees**. Allow the microphone.
 4. Say: **"Sir, this is just like an FD, 12% guaranteed."** (Or tap **Type what they said**.) The phone vibrates, the stamp lands, and it reads the paper's line aloud.
 5. Tap **What you really earn**, then **Make the Vaada Receipt**, then **Share PDF**.
@@ -81,7 +81,7 @@ vivo T4x (Android 15), signed release build 1.0, airplane mode, 18 to 20 Decembe
 | Full demo, 5 times in a row (sentence typed) | works every time | 5 of 5 |
 | 8 real papers from Indian banks and insurers, FD or insurance | all right | 7 of 8 at first, 8 of 8 after fixing the rules ([details](docs/REAL_PAPERS.md)) |
 
-Version 1.1 (same phone, 20 December, debug build): demo 3 of 3 in airplane mode. The online AI answered in about half a second. Gemma needed about 6 seconds, and its first check after loading ran over the 8-second limit and was skipped.
+Version 1.1 (same phone, 20 December, signed release build): demo 5 of 5 in airplane mode. Measured on the debug build: The online AI answered in about half a second. Gemma needed about 6 seconds, and its first check after loading ran over the 8-second limit and was skipped.
 
 The **Diagnostics** screen in the app measures these on your own phone.
 
